@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hirakana Fast Learn - Profile</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = { theme: { extend: { colors: { primary: '#2563eb', secondary: '#3b82f6' } } } }
+    </script>
+    <style> * { -webkit-tap-highlight-color: transparent; } </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+    <nav class="bg-white shadow-lg border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-md mx-auto px-4 w-full">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex-shrink-0 flex items-center">
+                    <span class="text-primary font-bold text-xl"><i class="fa-solid fa-language mr-2"></i>HirakanaFast</span>
+                </div>
+                <div class="flex space-x-2">
+                    <a href="/" class="text-slate-500 hover:text-primary hover:bg-slate-50 px-3 py-2 rounded-2xl text-sm font-bold transition-all"><i class="fa-solid fa-house"></i></a>
+                    <a href="/profile" class="text-primary bg-blue-50 px-3 py-2 rounded-2xl text-sm font-bold transition-all"><i class="fa-solid fa-user"></i></a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-grow max-w-md mx-auto w-full px-4 py-8" id="profile-container"></main>
+
+    <!-- Modal Edit Profile -->
+    <div id="edit-modal" class="fixed inset-0 bg-slate-800/80 z-[60] hidden flex-col items-center justify-center px-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 transform transition-all">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold text-slate-800">Edit Profil</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-red-500 text-xl"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <div class="flex flex-col items-center mb-6">
+                <div class="relative group cursor-pointer" onclick="document.getElementById('upload-avatar').click()">
+                    <img id="modal-avatar-preview" class="w-24 h-24 rounded-full object-cover border-4 border-slate-100 shadow-sm" src="" alt="Avatar">
+                    <div class="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        <i class="fa-solid fa-camera text-white text-xl"></i>
+                    </div>
+                </div>
+                <input type="file" id="upload-avatar" accept="image/*" class="hidden">
+                <p class="text-xs text-slate-400 mt-2">Tap foto untuk mengganti</p>
+            </div>
+
+            <div class="mb-6">
+                <label class="block text-sm font-bold text-slate-700 mb-2">Nama Panggilan</label>
+                <input type="text" id="input-name" class="w-full p-3 border-2 border-slate-200 rounded-xl focus:border-primary focus:outline-none" placeholder="Masukkan nama...">
+            </div>
+
+            <button onclick="saveProfile()" class="w-full bg-primary text-white font-bold py-3 rounded-xl active:scale-95 transition-transform">Simpan Perubahan</button>
+        </div>
+    </div>
+<footer class="bg-white shadow-lg border-t border-slate-200 py-4 text-center text-slate-400 text-sm">
+        &copy; 2026 Hirakana Fast Learn. - ひろ
+    </footer>
+    <script>
+        const getStorage = (key, defaultValue) => {
+            const data = localStorage.getItem(key);
+            return data ? JSON.parse(data) : defaultValue;
+        };
+        const setStorage = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+
+        let tempAvatarBase64 = "";
+
+        // Fungsi Render Utama
+        const renderProfile = () => {
+            const user = getStorage('user');
+            const totalAnswers = user.stats.correct + user.stats.wrong;
+            const accuracy = totalAnswers === 0 ? 0 : Math.round((user.stats.correct / totalAnswers) * 100);
+            
+            const currentLevelExp = Math.pow(user.level - 1, 2) * 100;
+            const nextLevelExp = Math.pow(user.level, 2) * 100;
+            const progress = ((user.exp - currentLevelExp) / (nextLevelExp - currentLevelExp)) * 100;
+            const validProgress = Math.min(Math.max(progress, 0), 100);
+
+            // Cek apakah punya foto profil custom
+            const avatarHtml = user.avatar 
+                ? `<img src="${user.avatar}" class="w-20 h-20 rounded-full object-cover shadow-sm mb-3 border-2 border-white">`
+                : `<div class="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center text-3xl text-primary mb-3 font-bold">${user.name.charAt(0).toUpperCase()}</div>`;
+
+            // Cek Riwayat Aktivitas Harian (Activity Log)
+            let historyHtml = '<div class="text-center text-slate-400 text-sm py-4">Belum ada riwayat aktivitas.</div>';
+            if (user.history && Object.keys(user.history).length > 0) {
+                historyHtml = Object.keys(user.history).sort((a,b) => a-b).map(day => {
+                    const data = user.history[day];
+                    return `
+                        <div class="bg-white p-4 rounded-xl border border-slate-100 mb-3 shadow-sm">
+                            <h4 class="font-bold text-slate-700 text-sm mb-2 border-b border-slate-100 pb-1">Evaluasi Day ${day}</h4>
+                            <div class="flex justify-between items-start mt-2">
+                                <div class="w-1/2 pr-2">
+                                    <span class="text-xs font-bold text-green-600 block mb-1"><i class="fa-solid fa-check mr-1"></i>Kuasai</span>
+                                    <p class="text-sm text-slate-600 leading-tight">${data.correct.length > 0 ? data.correct.join(', ') : '-'}</p>
+                                </div>
+                                <div class="w-1/2 pl-2 border-l border-slate-100">
+                                    <span class="text-xs font-bold text-red-500 block mb-1"><i class="fa-solid fa-xmark mr-1"></i>Sering Miss</span>
+                                    <p class="text-sm text-slate-600 leading-tight">${data.wrong.length > 0 ? data.wrong.join(', ') : '-'}</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            document.getElementById('profile-container').innerHTML = `
+                <div class="w-full">
+                    <!-- Kartu Profil -->
+                    <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-6 mb-6 relative">
+                        <button onclick="openModal()" class="absolute top-4 right-4 text-slate-400 hover:text-primary transition-colors p-2"><i class="fa-solid fa-pen"></i></button>
+                        <div class="flex flex-col items-center">
+                            ${avatarHtml}
+                            <h2 class="text-2xl font-bold text-slate-800 mb-1">${user.name}</h2>
+                            <div class="flex items-center gap-2 text-slate-500 mb-4 text-sm">
+                                <i class="fa-solid fa-star text-yellow-400"></i> Level ${user.level}
+                            </div>
+                            
+                            <div class="w-full bg-slate-100 rounded-full h-3 mb-2 overflow-hidden">
+                                <div class="bg-primary h-3 rounded-full transition-all duration-1000" style="width: ${validProgress}%"></div>
+                            </div>
+                            <div class="w-full flex justify-between text-xs text-slate-500 font-bold">
+                                <span>EXP: ${user.exp}</span>
+                                <span>Level ${user.level + 1}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Statistik Umum -->
+                    <div class="grid grid-cols-2 gap-4 mb-6">
+                        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-center">
+                            <i class="fa-solid fa-bullseye text-2xl text-secondary mb-1"></i>
+                            <span class="text-xl font-bold text-slate-800">${accuracy}%</span>
+                            <span class="text-xs text-slate-500">Accuracy</span>
+                        </div>
+                        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-center">
+                            <i class="fa-solid fa-layer-group text-2xl text-secondary mb-1"></i>
+                            <span class="text-xl font-bold text-slate-800">${user.stats.reviews}</span>
+                            <span class="text-xs text-slate-500">Reviews</span>
+                        </div>
+                    </div>
+
+                    <!-- Activity Log Transparency -->
+                    <div class="mb-4">
+                        <h3 class="font-bold text-slate-700 text-lg mb-3"><i class="fa-solid fa-chart-line text-primary mr-2"></i>Log Evaluasi Belajar</h3>
+                        ${historyHtml}
+                    </div>
+                </div>
+            `;
+        };
+
+        // Modal Logic
+        const openModal = () => {
+            const user = getStorage('user');
+            document.getElementById('input-name').value = user.name;
+            
+            // Set Preview Avatar Default
+            const preview = document.getElementById('modal-avatar-preview');
+            if(user.avatar) {
+                preview.src = user.avatar;
+                tempAvatarBase64 = user.avatar;
+            } else {
+                // Placeholder fallback
+                preview.src = "https://ui-avatars.com/api/?name=" + encodeURIComponent(user.name) + "&background=dbeafe&color=2563eb";
+                tempAvatarBase64 = "";
+            }
+
+            document.getElementById('edit-modal').classList.remove('hidden');
+            document.getElementById('edit-modal').classList.add('flex');
+        };
+
+        const closeModal = () => {
+            document.getElementById('edit-modal').classList.add('hidden');
+            document.getElementById('edit-modal').classList.remove('flex');
+        };
+
+        // File Reader Base64 untuk Avatar
+        document.getElementById('upload-avatar').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if(!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                tempAvatarBase64 = event.target.result;
+                document.getElementById('modal-avatar-preview').src = tempAvatarBase64;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        const saveProfile = () => {
+            const user = getStorage('user');
+            const newName = document.getElementById('input-name').value.trim();
+            
+            if (newName !== '') {
+                user.name = newName;
+            }
+            if (tempAvatarBase64 !== "") {
+                user.avatar = tempAvatarBase64;
+            }
+
+            setStorage('user', user);
+            closeModal();
+            renderProfile();
+        };
+
+        document.addEventListener('DOMContentLoaded', renderProfile);
+    </script>
+</body>
+</html>

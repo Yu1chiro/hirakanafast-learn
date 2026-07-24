@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hirakana Fast Learn - Study</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = { theme: { extend: { colors: { primary: '#2563eb', secondary: '#3b82f6' } } } }
+    </script>
+    <style>
+        * { -webkit-tap-highlight-color: transparent; }
+        .preserve-3d { transform-style: preserve-3d; }
+        .backface-hidden { backface-visibility: hidden; }
+        .rotate-y-180 { transform: rotateY(180deg); }
+        .swipe-left { transform: translateX(-150%) rotate(-15deg); opacity: 0; transition: all 0.3s ease-out; }
+        .swipe-right { transform: translateX(150%) rotate(15deg); opacity: 0; transition: all 0.3s ease-out; }
+        
+        @keyframes slideIn { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .animate-slideIn { animation: slideIn 0.5s ease-out forwards; }
+        
+        /* Animasi Matching Cards */
+        .match-correct { animation: pulseGreen 0.5s forwards; border-color: #22c55e !important; background-color: #dcfce3 !important; color: #166534 !important; }
+        .match-wrong { animation: shakeRed 0.5s; border-color: #ef4444 !important; background-color: #fee2e2 !important; color: #991b1b !important; }
+        @keyframes pulseGreen { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+        @keyframes shakeRed { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col relative overflow-x-hidden">
+    
+    <nav class="bg-white shadow-lg border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-md mx-auto px-4 w-full">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex-shrink-0 flex items-center">
+                    <a href="/" class="text-slate-400 hover:text-primary transition-colors p-2"><i class="fa-solid fa-arrow-left text-xl"></i></a>
+                </div>
+                <div class="flex-grow text-center font-bold text-lg text-slate-700" id="study-title">Study Session</div>
+                <div class="w-10"></div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-grow max-w-md mx-auto w-full px-4 py-8 flex flex-col justify-center items-center" id="study-container"></main>
+
+    <script>
+        // --- STORAGE & SRS UTILS ---
+        const getStorage = (key, defaultValue) => {
+            const data = localStorage.getItem(key);
+            return data ? JSON.parse(data) : defaultValue;
+        };
+        const setStorage = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+
+        const updateSRS = (id, isCorrect) => {
+            const srs = getStorage('srs', {});
+            const now = new Date().getTime();
+            if (!srs[id]) srs[id] = { level: 0, nextReview: now };
+            
+            if (isCorrect) {
+                srs[id].level += 1;
+                const hoursToAdd = Math.pow(2, srs[id].level);
+                srs[id].nextReview = now + (hoursToAdd * 60 * 60 * 1000);
+            } else {
+                srs[id].level = Math.max(0, srs[id].level - 1);
+                srs[id].nextReview = now; 
+            }
+            setStorage('srs', srs);
+        };
+
+        const saveFinalExp = (amount) => {
+            const user = getStorage('user');
+            user.exp += amount;
+            user.level = Math.floor(Math.sqrt(user.exp / 100)) + 1;
+            setStorage('user', user);
+        };
+
+        const updateStats = (isCorrect, item, day) => {
+            const user = getStorage('user');
+            user.stats.reviews += 1;
+            if(isCorrect) user.stats.correct += 1;
+            else user.stats.wrong += 1;
+            
+            // Log History untuk transparansi Activity Log
+            if(item && day) {
+                if(!user.history) user.history = {};
+                if(!user.history[day]) user.history[day] = { correct: [], wrong: [] };
+                
+                const char = item.huruf;
+                if(isCorrect) {
+                    if(!user.history[day].correct.includes(char)) user.history[day].correct.push(char);
+                    // Hapus dari wrong jika sebelumnya salah tapi sekarang benar di sesi ini
+                    user.history[day].wrong = user.history[day].wrong.filter(c => c !== char);
+                } else {
+                    if(!user.history[day].wrong.includes(char)) user.history[day].wrong.push(char);
+                }
+            }
+            setStorage('user', user);
+        };
+
+        const shuffle = (array) => {
+            const newArray = [...array];
+            for (let i = newArray.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+            }
+            return newArray;
+        };
+
+        const generateVocabQueue = (dayData) => {
+            let queue = [];
+            for (let i = 0; i < 10; i++) {
+                const c1 = dayData[Math.floor(Math.random() * dayData.length)];
+                const c2 = dayData[Math.floor(Math.random() * dayData.length)];
+                queue.push({
+                    huruf: c1.huruf + c2.huruf,
+                    carabaca: c1.carabaca + c2.carabaca,
+                    id: c1.id 
+                });
+            }
+            return queue;
+        };
+
+        // --- STUDY STATE ---
+        let state = { 
+            day: 1, currentDayData: [], allKana: [], queue: [], step: 'STUDY', index: 0,
+            matchingCards: [], matchingSelections: [], matchedPairs: 0,
+            stats: {
+                flashcard: { correct: 0, wrong: 0, exp: 0 },
+                matching: { correct: 0, wrong: 0, exp: 0 },
+                activeRecall: { correct: 0, wrong: 0, exp: 0 },
+                quiz: { correct: 0, wrong: 0, exp: 0 },
+                typing: { correct: 0, wrong: 0, exp: 0 }
+            }
+        };
+        const container = document.getElementById('study-container');
+
+        const initStudy = async () => {
+            const params = new URLSearchParams(window.location.search);
+            state.day = parseInt(params.get('day') || '1');
+            
+            const res = await fetch('/data/kana.json');
+            const data = await res.json();
+            state.allKana = [...data.hiragana, ...data.katakana];
+            
+            const rawDayData = state.allKana.filter(k => k.day === state.day);
+            document.getElementById('study-title').textContent = `${rawDayData[0].id <= 71 ? 'Hiragana' : 'Katakana'} Day ${state.day}`;
+
+            const now = new Date().getTime();
+            const srs = getStorage('srs', {});
+            const dueItems = rawDayData.filter(k => !srs[k.id] || srs[k.id].nextReview <= now);
+            state.currentDayData = dueItems.length > 0 ? dueItems : rawDayData;
+            state.queue = [...state.currentDayData]; 
+
+            runFlow();
+        };
+
+        const runFlow = () => {
+            // 1. STUDY PENGENALAN
+            if (state.step === 'STUDY') {
+                if (state.index >= state.currentDayData.length) {
+                    state.step = 'FLASHCARD';
+                    state.queue = shuffle([...state.currentDayData]);
+                    return runFlow();
+                }
+                const item = state.currentDayData[state.index];
+                container.innerHTML = `
+                    <div class="bg-white p-10 rounded-2xl shadow-lg border border-slate-200 flex flex-col items-center text-center w-full">
+                        <span class="text-xs font-bold text-slate-400 mb-2 uppercase tracking-widest">Pengenalan</span>
+                        <div class="text-8xl text-slate-800 mb-4">${item.huruf}</div>
+                        <div class="text-3xl text-primary font-bold mb-8">${item.carabaca}</div>
+                        <button id="btn-next" class="w-full bg-primary text-white py-4 rounded-2xl font-bold text-lg active:scale-95 transition-transform shadow-md">Saya Sudah Hafal</button>
+                    </div>
+                `;
+                document.getElementById('btn-next').onclick = () => { state.index++; runFlow(); };
+            } 
+            // 2. FLASHCARD
+            else if (state.step === 'FLASHCARD') {
+                if (state.queue.length === 0) {
+                    state.step = 'MATCHING';
+                    return runFlow();
+                }
+                const item = state.queue[0];
+                container.innerHTML = `
+                    <div class="text-center w-full mb-4">
+                        <h3 class="font-bold text-slate-500 text-xl">Flashcard</h3>
+                        <p class="text-xs text-slate-400">Tap untuk flip. Swipe Kiri (Lupa) / Kanan (Ingat)</p>
+                    </div>
+                    <div class="relative w-64 h-80 preserve-3d cursor-pointer" id="fc-card">
+                        <div class="w-full h-full absolute preserve-3d transition-transform duration-500" id="fc-inner">
+                            <div class="w-full h-full absolute backface-hidden bg-white rounded-2xl shadow-lg border border-slate-200 flex items-center justify-center text-8xl text-slate-800">${item.huruf}</div>
+                            <div class="w-full h-full absolute backface-hidden bg-white rounded-2xl shadow-lg border border-slate-200 flex items-center justify-center text-5xl text-primary rotate-y-180">${item.carabaca}</div>
+                        </div>
+                    </div>
+                `;
+                const card = document.getElementById('fc-card');
+                let flipped = false;
+                card.onclick = () => {
+                    flipped = !flipped;
+                    document.getElementById('fc-inner').style.transform = flipped ? 'rotateY(180deg)' : 'rotateY(0deg)';
+                };
+
+                let touchstartX = 0;
+                card.addEventListener('touchstart', e => { touchstartX = e.changedTouches[0].screenX; }, {passive: true});
+                card.addEventListener('touchend', e => {
+                    let touchendX = e.changedTouches[0].screenX;
+                    if (touchendX < touchstartX - 50) { 
+                        card.classList.add('swipe-left');
+                        state.stats.flashcard.wrong++;
+                        state.stats.flashcard.exp -= 1;
+                        updateStats(false, item, state.day);
+                        setTimeout(() => { state.queue.push(state.queue.shift()); runFlow(); }, 300);
+                    } else if (touchendX > touchstartX + 50) { 
+                        card.classList.add('swipe-right');
+                        state.stats.flashcard.correct++;
+                        state.stats.flashcard.exp += 2;
+                        updateStats(true, item, state.day);
+                        setTimeout(() => { state.queue.shift(); runFlow(); }, 300);
+                    }
+                }, {passive: true});
+            }
+            // 3. MATCHING CARDS
+            else if (state.step === 'MATCHING') {
+                if (state.matchedPairs === state.currentDayData.length) {
+                    state.step = 'ACTIVE_RECALL';
+                    state.queue = shuffle([...state.currentDayData]); 
+                    return runFlow();
+                }
+
+                if (state.matchingCards.length === 0) {
+                    let cards = [];
+                    state.currentDayData.forEach(item => {
+                        cards.push({ id: item.id, text: item.huruf, match: item.carabaca, type: 'kana', rawItem: item });
+                        cards.push({ id: item.id, text: item.carabaca, match: item.huruf, type: 'romaji', rawItem: item });
+                    });
+                    state.matchingCards = shuffle(cards);
+                    state.matchingSelections = [];
+                    state.matchedPairs = 0;
+                }
+
+                container.innerHTML = `
+                    <div class="text-center w-full mb-4">
+                        <h3 class="font-bold text-slate-500 text-xl">Matching Cards</h3>
+                        <p class="text-xs text-slate-400">Cocokkan Huruf Jepang dengan Romajinya</p>
+                    </div>
+                    <div class="grid grid-cols-4 gap-2 w-full max-w-sm" id="matching-grid">
+                        ${state.matchingCards.map((card, index) => `
+                            <button class="match-btn bg-white border-2 border-slate-200 rounded-xl h-16 flex items-center justify-center text-xl font-bold text-slate-700 shadow-sm transition-all" 
+                                    data-index="${index}" data-id="${card.id}">
+                                ${card.text}
+                            </button>
+                        `).join('')}
+                    </div>
+                `;
+
+                const buttons = document.querySelectorAll('.match-btn');
+                buttons.forEach(btn => {
+                    btn.onclick = () => {
+                        const index = btn.getAttribute('data-index');
+                        if (btn.classList.contains('match-correct') || state.matchingSelections.includes(index) || state.matchingSelections.length === 2) return;
+                        
+                        btn.classList.add('border-primary', 'bg-blue-50', 'text-primary');
+                        state.matchingSelections.push(index);
+
+                        if (state.matchingSelections.length === 2) {
+                            const idx1 = state.matchingSelections[0];
+                            const idx2 = state.matchingSelections[1];
+                            const card1 = state.matchingCards[idx1];
+                            const card2 = state.matchingCards[idx2];
+                            const btn1 = document.querySelector(`.match-btn[data-index="${idx1}"]`);
+                            const btn2 = document.querySelector(`.match-btn[data-index="${idx2}"]`);
+
+                            if (card1.id === card2.id && card1.type !== card2.type) {
+                                // Match Correct
+                                state.stats.matching.correct++;
+                                state.stats.matching.exp += 3;
+                                state.matchedPairs++;
+                                updateStats(true, card1.rawItem, state.day);
+                                
+                                btn1.classList.remove('border-primary', 'bg-blue-50', 'text-primary');
+                                btn2.classList.remove('border-primary', 'bg-blue-50', 'text-primary');
+                                btn1.classList.add('match-correct', 'pointer-events-none', 'opacity-50');
+                                btn2.classList.add('match-correct', 'pointer-events-none', 'opacity-50');
+                                state.matchingSelections = [];
+                                
+                                if (state.matchedPairs === state.currentDayData.length) {
+                                    setTimeout(runFlow, 1000);
+                                }
+                            } else {
+                                // Match Wrong
+                                state.stats.matching.wrong++;
+                                state.stats.matching.exp -= 1;
+                                updateStats(false, card1.rawItem, state.day);
+
+                                btn1.classList.add('match-wrong');
+                                btn2.classList.add('match-wrong');
+                                
+                                setTimeout(() => {
+                                    btn1.classList.remove('border-primary', 'bg-blue-50', 'text-primary', 'match-wrong');
+                                    btn2.classList.remove('border-primary', 'bg-blue-50', 'text-primary', 'match-wrong');
+                                    state.matchingSelections = [];
+                                }, 800);
+                            }
+                        }
+                    };
+                });
+            }
+            // 4. ACTIVE RECALL
+            else if (state.step === 'ACTIVE_RECALL') {
+                if (state.queue.length === 0) {
+                    state.step = 'QUIZ';
+                    state.queue = shuffle([...state.currentDayData]); 
+                    return runFlow();
+                }
+                const item = state.queue[0];
+                container.innerHTML = `
+                    <div class="text-center w-full mb-4">
+                        <h3 class="font-bold text-slate-500 text-xl">Active Recall</h3>
+                        <p class="text-sm font-bold text-primary mt-1"><i class="fa-solid fa-keyboard mr-1"></i>Ketik dengan Romaji (a, b, c)</p>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-8 flex flex-col items-center w-full">
+                        <div class="text-8xl text-slate-800 mb-8">${item.huruf}</div>
+                        <input type="text" id="ar-input" placeholder="contoh: ${item.carabaca[0]}..." class="w-full text-center text-2xl p-4 border-2 border-slate-200 rounded-2xl focus:border-primary focus:outline-none mb-4" autocomplete="off">
+                        <div id="ar-feedback" class="text-lg font-bold h-6 mb-2"></div>
+                    </div>
+                `;
+                const input = document.getElementById('ar-input');
+                setTimeout(() => input.focus(), 100);
+                
+                input.onkeypress = (e) => {
+                    if (e.key === 'Enter') {
+                        const val = input.value.trim().toLowerCase();
+                        if(!val) return;
+                        
+                        const isCorrect = val === item.carabaca;
+                        updateStats(isCorrect, item, state.day);
+                        updateSRS(item.id, isCorrect);
+                        input.disabled = true;
+
+                        if (isCorrect) {
+                            state.stats.activeRecall.correct++;
+                            state.stats.activeRecall.exp += 5;
+                            document.getElementById('ar-feedback').className = 'text-lg font-bold h-6 mb-2 text-green-500';
+                            document.getElementById('ar-feedback').textContent = 'Benar!';
+                            state.queue.shift();
+                            setTimeout(runFlow, 500);
+                        } else {
+                            state.stats.activeRecall.wrong++;
+                            state.stats.activeRecall.exp -= 2;
+                            document.getElementById('ar-feedback').className = 'text-lg font-bold h-6 mb-2 text-red-500';
+                            document.getElementById('ar-feedback').textContent = `Salah. Jawaban: ${item.carabaca}`;
+                            state.queue.push(state.queue.shift());
+                            setTimeout(runFlow, 1500);
+                        }
+                    }
+                };
+            }
+            // 5. QUIZ
+            else if (state.step === 'QUIZ') {
+                if (state.queue.length === 0) {
+                    state.step = 'TYPING';
+                    state.queue = generateVocabQueue(state.currentDayData);
+                    return runFlow();
+                }
+                const item = state.queue[0];
+                const wrongOptions = state.allKana.filter(i => i.carabaca !== item.carabaca);
+                const options = shuffle([item, ...shuffle(wrongOptions).slice(0, 3)]);
+                
+                container.innerHTML = `
+                    <div class="text-center w-full mb-4"><h3 class="font-bold text-slate-500">Quiz (Pilihan Ganda)</h3></div>
+                    <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-6 flex flex-col items-center w-full">
+                        <div class="text-7xl text-slate-800 mb-8">${item.huruf}</div>
+                        <div class="grid grid-cols-2 gap-3 w-full">
+                            ${options.map(opt => `<button class="quiz-btn bg-slate-50 text-xl font-bold py-4 rounded-2xl border-2 border-slate-200 active:scale-95" data-val="${opt.carabaca}">${opt.carabaca}</button>`).join('')}
+                        </div>
+                    </div>
+                `;
+                document.querySelectorAll('.quiz-btn').forEach(btn => {
+                    btn.onclick = (e) => {
+                        const val = e.target.getAttribute('data-val');
+                        const isCorrect = val === item.carabaca;
+                        document.querySelectorAll('.quiz-btn').forEach(b => b.disabled = true);
+                        
+                        updateStats(isCorrect, item, state.day); 
+                        updateSRS(item.id, isCorrect);
+
+                        if (isCorrect) {
+                            state.stats.quiz.correct++;
+                            state.stats.quiz.exp += 8;
+                            e.target.classList.add('bg-green-100', 'border-green-500', 'text-green-700');
+                            state.queue.shift();
+                        } else {
+                            state.stats.quiz.wrong++;
+                            state.stats.quiz.exp -= 3;
+                            e.target.classList.add('bg-red-100', 'border-red-500', 'text-red-700');
+                            document.querySelector(`.quiz-btn[data-val="${item.carabaca}"]`).classList.add('bg-green-100', 'border-green-500', 'text-green-700');
+                            state.queue.push(state.queue.shift());
+                        }
+                        setTimeout(runFlow, 1000);
+                    };
+                });
+            }
+            // 6. TYPING KOSAKATA (Keyboard Jepang)
+            else if (state.step === 'TYPING') {
+                if (state.queue.length === 0) {
+                    state.step = 'REWARD';
+                    return runFlow();
+                }
+                const vocab = state.queue[0];
+
+                container.innerHTML = `
+                    <div class="text-center w-full mb-4">
+                        <h3 class="font-bold text-slate-500 text-xl">Typing Kosakata</h3>
+                        <p class="text-sm font-bold text-red-500 mt-1"><i class="fa-solid fa-language mr-1"></i>Ketik dengan Keyboard Jepang!</p>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-8 flex flex-col items-center w-full relative">
+                        <div class="text-5xl text-slate-800 mb-8 font-bold tracking-widest uppercase">${vocab.carabaca}</div>
+                        <input type="text" id="type-input" placeholder="contoh: ${vocab.huruf[0]}..." class="w-full text-center text-2xl p-4 border-2 border-slate-200 rounded-2xl mb-4" autocomplete="off">
+                        <div id="type-feedback" class="text-lg font-bold h-6 mb-2"></div>
+                    </div>
+                `;
+                const input = document.getElementById('type-input');
+
+                if (state.queue.length === 10) { 
+                    const modal = document.createElement('div');
+                    modal.className = 'absolute inset-0 bg-white/95 rounded-2xl flex flex-col items-center justify-center z-10 p-6';
+                    modal.innerHTML = `
+                        <i class="fa-solid fa-keyboard text-4xl text-primary mb-3"></i>
+                        <h3 class="text-lg font-bold mb-2">Peringatan!</h3>
+                        <p class="text-sm text-slate-600 mb-6 text-center">Ubah keyboard Anda ke <b>Bahasa Jepang</b> untuk 10 soal akhir ini.</p>
+                        <button id="btn-modal-ok" class="bg-primary text-white px-6 py-3 rounded-2xl font-bold w-full shadow-md active:scale-95">Mengerti</button>
+                    `;
+                    container.querySelector('.bg-white').appendChild(modal);
+                    document.getElementById('btn-modal-ok').onclick = () => { modal.remove(); input.focus(); };
+                } else {
+                    setTimeout(() => input.focus(), 100);
+                }
+
+                input.onkeypress = (e) => {
+                    if (e.key === 'Enter') {
+                        const val = input.value.trim();
+                        if(!val) return;
+                        const isCorrect = val === vocab.huruf;
+                        input.disabled = true;
+
+                        if (isCorrect) {
+                            state.stats.typing.correct++;
+                            state.stats.typing.exp += 10;
+                            document.getElementById('type-feedback').className = 'text-lg font-bold h-6 mb-2 text-green-500';
+                            document.getElementById('type-feedback').textContent = 'Sempurna!';
+                            state.queue.shift();
+                            setTimeout(runFlow, 500);
+                        } else {
+                            state.stats.typing.wrong++;
+                            state.stats.typing.exp -= 4;
+                            document.getElementById('type-feedback').className = 'text-lg font-bold h-6 mb-2 text-red-500';
+                            document.getElementById('type-feedback').textContent = `Salah: ${vocab.huruf}`;
+                            state.queue.shift(); // Tidak antri ulang
+                            setTimeout(runFlow, 1500);
+                        }
+                    }
+                };
+            }
+            // 7. REWARD (SUMMARY DASHBOARD)
+            else if (state.step === 'REWARD') {
+                const rawExp = state.stats.flashcard.exp + state.stats.matching.exp + state.stats.activeRecall.exp + state.stats.quiz.exp + state.stats.typing.exp;
+                const finalExp = Math.max(0, rawExp); 
+                
+                saveFinalExp(finalExp);
+                
+                const user = getStorage('user');
+                if (!user.unlockedDays.includes(state.day + 1)) {
+                    user.unlockedDays.push(state.day + 1);
+                    setStorage('user', user);
+                }
+                
+                container.innerHTML = `
+                    <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-lg border border-slate-200 w-full max-w-sm animate-slideIn">
+                        <div class="text-center mb-6">
+                            <i class="fa-solid fa-ranking-star text-5xl text-yellow-400 mb-3"></i>
+                            <h2 class="text-2xl font-bold text-slate-800">Sesi Selesai!</h2>
+                            <p class="text-sm text-slate-500">Evaluasi Day ${state.day}</p>
+                        </div>
+                        
+                        <div class="space-y-4 mb-6">
+                            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                                <div><span class="font-bold text-slate-700 text-sm">Flashcard</span><div class="text-xs text-slate-500">${state.stats.flashcard.correct} Benar | ${state.stats.flashcard.wrong} Miss</div></div>
+                                <div class="font-bold text-sm ${state.stats.flashcard.exp >= 0 ? 'text-green-500' : 'text-red-500'}">${state.stats.flashcard.exp > 0 ? '+'+state.stats.flashcard.exp : state.stats.flashcard.exp} XP</div>
+                            </div>
+                            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                                <div><span class="font-bold text-slate-700 text-sm">Matching Cards</span><div class="text-xs text-slate-500">${state.stats.matching.correct} Benar | ${state.stats.matching.wrong} Miss</div></div>
+                                <div class="font-bold text-sm ${state.stats.matching.exp >= 0 ? 'text-green-500' : 'text-red-500'}">${state.stats.matching.exp > 0 ? '+'+state.stats.matching.exp : state.stats.matching.exp} XP</div>
+                            </div>
+                            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                                <div><span class="font-bold text-slate-700 text-sm">Active Recall</span><div class="text-xs text-slate-500">${state.stats.activeRecall.correct} Benar | ${state.stats.activeRecall.wrong} Miss</div></div>
+                                <div class="font-bold text-sm ${state.stats.activeRecall.exp >= 0 ? 'text-green-500' : 'text-red-500'}">${state.stats.activeRecall.exp > 0 ? '+'+state.stats.activeRecall.exp : state.stats.activeRecall.exp} XP</div>
+                            </div>
+                            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                                <div><span class="font-bold text-slate-700 text-sm">Quiz</span><div class="text-xs text-slate-500">${state.stats.quiz.correct} Benar | ${state.stats.quiz.wrong} Miss</div></div>
+                                <div class="font-bold text-sm ${state.stats.quiz.exp >= 0 ? 'text-green-500' : 'text-red-500'}">${state.stats.quiz.exp > 0 ? '+'+state.stats.quiz.exp : state.stats.quiz.exp} XP</div>
+                            </div>
+                            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                                <div><span class="font-bold text-slate-700 text-sm">Typing (JP)</span><div class="text-xs text-slate-500">${state.stats.typing.correct} Benar | ${state.stats.typing.wrong} Miss</div></div>
+                                <div class="font-bold text-sm ${state.stats.typing.exp >= 0 ? 'text-green-500' : 'text-red-500'}">${state.stats.typing.exp > 0 ? '+'+state.stats.typing.exp : state.stats.typing.exp} XP</div>
+                            </div>
+                        </div>
+
+                        <div class="mb-8">
+                            <div class="flex justify-between font-bold text-slate-700 mb-2">
+                                <span class="text-sm">Total EXP Didapat</span>
+                                <span id="total-exp-counter" class="text-primary text-lg">0 XP</span>
+                            </div>
+                            <div class="w-full bg-slate-100 rounded-full h-4 overflow-hidden relative shadow-inner">
+                                <div id="exp-bar-fill" class="bg-gradient-to-r from-blue-400 to-primary h-full w-0 transition-all duration-[2000ms] ease-out rounded-full"></div>
+                            </div>
+                        </div>
+                        <button onclick="window.location.href='/index.html'" class="w-full bg-primary text-white py-4 rounded-2xl font-bold text-lg shadow-md active:scale-95 transition-transform">Lanjut Belajar</button>
+                    </div>
+                `;
+
+                const el = document.getElementById('total-exp-counter');
+                const bar = document.getElementById('exp-bar-fill');
+                let startTimestamp = null;
+                const duration = 2000;
+                
+                const stepAnim = (timestamp) => {
+                    if (!startTimestamp) startTimestamp = timestamp;
+                    const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                    el.innerText = `+${Math.floor(progress * finalExp)} XP`;
+                    if (progress < 1) {
+                        window.requestAnimationFrame(stepAnim);
+                    } else {
+                        el.innerText = `+${finalExp} XP`;
+                    }
+                };
+                window.requestAnimationFrame(stepAnim);
+                setTimeout(() => { bar.style.width = '100%'; }, 50);
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', initStudy);
+    </script>
+</body>
+</html>
