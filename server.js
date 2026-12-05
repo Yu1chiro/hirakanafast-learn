@@ -15,6 +15,9 @@ app.get('/', (req, res) => {
 app.get('/profile', (req, res) => {
     res.sendFile(join(__dirname, 'public', 'profile.html'));
 });
+app.get('/game', (req, res) => {
+    res.sendFile(join(__dirname, 'public', 'game.html'));
+});
 app.get('/study', (req, res) => {
     res.sendFile(join(__dirname, 'public', 'study.html'));
 });

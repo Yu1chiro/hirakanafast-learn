@@ -183,38 +183,85 @@
                 container.innerHTML = `
                     <div class="text-center w-full mb-4">
                         <h3 class="font-bold text-slate-500 text-xl">Flashcard</h3>
-                        <p class="text-xs text-slate-400">Tap untuk flip. Swipe Kiri (Lupa) / Kanan (Ingat)</p>
+                        <p class="text-xs text-slate-400 md:hidden">Tap untuk flip. Swipe Kiri (Lupa) / Kanan (Ingat)</p>
+                        <p class="text-xs text-slate-400 hidden md:block">Klik kartu untuk flip. Gunakan tombol panah / Keyboard ← (Lupa) & → (Ingat)</p>
                     </div>
-                    <div class="relative w-64 h-80 preserve-3d cursor-pointer" id="fc-card">
-                        <div class="w-full h-full absolute preserve-3d transition-transform duration-500" id="fc-inner">
-                            <div class="w-full h-full absolute backface-hidden bg-white rounded-2xl shadow-lg border border-slate-200 flex items-center justify-center text-8xl text-slate-800">${item.huruf}</div>
-                            <div class="w-full h-full absolute backface-hidden bg-white rounded-2xl shadow-lg border border-slate-200 flex items-center justify-center text-5xl text-primary rotate-y-180">${item.carabaca}</div>
+                    <div class="flex items-center justify-center gap-4 w-full">
+                        <button type="button" id="btn-arrow-left" title="Lupa (Arrow Left)" class="hidden md:flex w-11 h-11 rounded-full bg-white border-2 border-slate-200 text-slate-500 hover:border-red-400 hover:text-red-500 hover:bg-red-50 items-center justify-center shadow-sm active:scale-95 transition-all">
+                            <i class="fa-solid fa-arrow-left"></i>
+                        </button>
+                        <div class="relative w-64 h-80 preserve-3d cursor-pointer flex-shrink-0" id="fc-card">
+                            <div class="w-full h-full absolute preserve-3d transition-transform duration-500" id="fc-inner">
+                                <div class="w-full h-full absolute backface-hidden bg-white rounded-2xl shadow-lg border border-slate-200 flex items-center justify-center text-8xl text-slate-800">${item.huruf}</div>
+                                <div class="w-full h-full absolute backface-hidden bg-white rounded-2xl shadow-lg border border-slate-200 flex items-center justify-center text-5xl text-primary rotate-y-180">${item.carabaca}</div>
+                            </div>
                         </div>
+                        <button type="button" id="btn-arrow-right" title="Ingat (Arrow Right)" class="hidden md:flex w-11 h-11 rounded-full bg-white border-2 border-slate-200 text-slate-500 hover:border-green-400 hover:text-green-600 hover:bg-green-50 items-center justify-center shadow-sm active:scale-95 transition-all">
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </button>
                     </div>
                 `;
                 const card = document.getElementById('fc-card');
+                const btnArrowLeft = document.getElementById('btn-arrow-left');
+                const btnArrowRight = document.getElementById('btn-arrow-right');
                 let flipped = false;
+                let isSwiping = false;
+
                 card.onclick = () => {
                     flipped = !flipped;
                     document.getElementById('fc-inner').style.transform = flipped ? 'rotateY(180deg)' : 'rotateY(0deg)';
                 };
 
+                const onKeyDown = (e) => {
+                    if (e.key === 'ArrowLeft') {
+                        e.preventDefault();
+                        handleSwipeLeft();
+                    } else if (e.key === 'ArrowRight') {
+                        e.preventDefault();
+                        handleSwipeRight();
+                    }
+                };
+
+                const cleanupKeyListener = () => {
+                    document.removeEventListener('keydown', onKeyDown);
+                };
+
+                const handleSwipeLeft = () => {
+                    if (isSwiping) return;
+                    isSwiping = true;
+                    cleanupKeyListener();
+                    card.classList.add('swipe-left');
+                    state.stats.flashcard.wrong++;
+                    state.stats.flashcard.exp -= 1;
+                    updateStats(false, item, state.day);
+                    setTimeout(() => { state.queue.push(state.queue.shift()); runFlow(); }, 300);
+                };
+
+                const handleSwipeRight = () => {
+                    if (isSwiping) return;
+                    isSwiping = true;
+                    cleanupKeyListener();
+                    card.classList.add('swipe-right');
+                    state.stats.flashcard.correct++;
+                    state.stats.flashcard.exp += 2;
+                    updateStats(true, item, state.day);
+                    setTimeout(() => { state.queue.shift(); runFlow(); }, 300);
+                };
+
+                // Desktop Arrow Logic (Tombol Panah & Keyboard ArrowLeft/ArrowRight)
+                btnArrowLeft.onclick = handleSwipeLeft;
+                btnArrowRight.onclick = handleSwipeRight;
+                document.addEventListener('keydown', onKeyDown);
+
+                // Mobile Touch Swipe Logic (Tetap)
                 let touchstartX = 0;
                 card.addEventListener('touchstart', e => { touchstartX = e.changedTouches[0].screenX; }, {passive: true});
                 card.addEventListener('touchend', e => {
                     let touchendX = e.changedTouches[0].screenX;
                     if (touchendX < touchstartX - 50) { 
-                        card.classList.add('swipe-left');
-                        state.stats.flashcard.wrong++;
-                        state.stats.flashcard.exp -= 1;
-                        updateStats(false, item, state.day);
-                        setTimeout(() => { state.queue.push(state.queue.shift()); runFlow(); }, 300);
+                        handleSwipeLeft();
                     } else if (touchendX > touchstartX + 50) { 
-                        card.classList.add('swipe-right');
-                        state.stats.flashcard.correct++;
-                        state.stats.flashcard.exp += 2;
-                        updateStats(true, item, state.day);
-                        setTimeout(() => { state.queue.shift(); runFlow(); }, 300);
+                        handleSwipeRight();
                     }
                 }, {passive: true});
             }
@@ -513,7 +560,7 @@
                                 <div id="exp-bar-fill" class="bg-gradient-to-r from-blue-400 to-primary h-full w-0 transition-all duration-[2000ms] ease-out rounded-full"></div>
                             </div>
                         </div>
-                        <button onclick="window.location.href='/index.html'" class="w-full bg-primary text-white py-4 rounded-2xl font-bold text-lg shadow-md active:scale-95 transition-transform">Lanjut Belajar</button>
+                        <button onclick="window.location.href='/'" class="w-full bg-primary text-white py-4 rounded-2xl font-bold text-lg shadow-md active:scale-95 transition-transform">Lanjut Belajar</button>
                     </div>
                 `;
 

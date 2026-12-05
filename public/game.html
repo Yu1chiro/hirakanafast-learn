@@ -1,0 +1,1749 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hirakana Fast Learn - Kana Boss Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = { theme: { extend: { colors: { primary: '#2563eb', secondary: '#3b82f6' } } } }
+    </script>
+    <style>
+        * { -webkit-tap-highlight-color: transparent; }
+        .pixel-art { image-rendering: pixelated; image-rendering: crisp-edges; }
+        
+        @keyframes floatBoss {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-boss-float { animation: floatBoss 2s ease-in-out infinite; }
+
+        @keyframes bossHit {
+            0%, 100% { filter: brightness(1); transform: translateX(0); }
+            25% { filter: brightness(2.5) sepia(1) hue-rotate(-50deg) saturate(5); transform: translateX(-8px); }
+            75% { filter: brightness(2) sepia(1) hue-rotate(-50deg) saturate(5); transform: translateX(8px); }
+        }
+        .animate-boss-hit { animation: bossHit 0.35s ease-out; }
+
+        @keyframes bossAttack {
+            0%, 100% { transform: scale(1) translateY(0); }
+            50% { transform: scale(1.18) translateY(14px); }
+        }
+        .animate-boss-attack { animation: bossAttack 0.4s ease-in-out; }
+
+        @keyframes shakeScreen {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-6px); }
+            40% { transform: translateX(6px); }
+            60% { transform: translateX(-4px); }
+            80% { transform: translateX(4px); }
+        }
+        .animate-shake { animation: shakeScreen 0.35s ease-in-out; }
+
+        @keyframes popFloat {
+            0% { opacity: 1; transform: translateY(0) scale(0.9); }
+            100% { opacity: 0; transform: translateY(-32px) scale(1.15); }
+        }
+        .animate-pop-float { animation: popFloat 0.7s ease-out forwards; }
+
+        @keyframes slideIn {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-slideIn { animation: slideIn 0.45s ease-out forwards; }
+
+        /* ================= FX: ANIMATION & MOTION UPGRADE ================= */
+        #fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 9999; overflow: hidden; }
+        .fx-particle { position: fixed; pointer-events: none; transform: translate(-50%,-50%); animation: fxParticle ease-out forwards; line-height: 1; font-weight: 900; }
+        @keyframes fxParticle {
+            0% { transform: translate(-50%,-50%) scale(1) rotate(0deg); opacity: 1; }
+            100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.15) rotate(var(--rot)); opacity: 0; }
+        }
+        .fx-ring { position: fixed; border-radius: 9999px; border: 3px solid #fff; width: 24px; height: 24px; transform: translate(-50%,-50%) scale(.2); animation: fxRing .55s ease-out forwards; pointer-events: none; }
+        @keyframes fxRing { 0% { opacity: .95; transform: translate(-50%,-50%) scale(.2); } 100% { opacity: 0; transform: translate(-50%,-50%) scale(var(--rs, 6)); } }
+        .fx-flash { position: fixed; inset: 0; animation: fxFlash .35s ease-out forwards; pointer-events: none; mix-blend-mode: screen; }
+        @keyframes fxFlash { 0% { opacity: var(--fo, .4); } 100% { opacity: 0; } }
+        .fx-vignette { position: fixed; inset: 0; box-shadow: inset 0 0 130px 35px var(--vc, rgba(239,68,68,.7)); animation: fxVig .6s ease-out forwards; pointer-events: none; }
+        @keyframes fxVig { 0% { opacity: 1; } 100% { opacity: 0; } }
+        .fx-text { position: fixed; transform: translate(-50%,-50%); font-weight: 900; white-space: nowrap; letter-spacing: .04em; text-shadow: 0 0 10px currentColor, 0 2px 0 rgba(0,0,0,.45); animation: fxText .9s cubic-bezier(.2,.9,.3,1) forwards; pointer-events: none; }
+        @keyframes fxText {
+            0% { opacity: 0; transform: translate(-50%,-30%) scale(.3); }
+            18% { opacity: 1; transform: translate(-50%,-70%) scale(1.45); }
+            100% { opacity: 0; transform: translate(calc(-50% + var(--tx, 0px)), -260%) scale(1); }
+        }
+        .fx-slash { position: fixed; height: 5px; width: 190px; border-radius: 9999px; background: linear-gradient(90deg, transparent, #fff 35%, var(--sc, #fde68a) 65%, transparent); box-shadow: 0 0 14px 3px var(--sc, #fde68a); transform: translate(-50%,-50%) rotate(var(--sr, -35deg)) scaleX(0); animation: fxSlash .33s ease-out forwards; pointer-events: none; }
+        @keyframes fxSlash {
+            0% { transform: translate(-50%,-50%) rotate(var(--sr)) scaleX(0); opacity: 1; }
+            45% { transform: translate(-50%,-50%) rotate(var(--sr)) scaleX(1.1); opacity: 1; }
+            100% { transform: translate(-50%,-50%) rotate(var(--sr)) scaleX(1.2) scaleY(.2); opacity: 0; }
+        }
+        .fx-ghost { position: fixed !important; margin: 0 !important; transform: none !important; pointer-events: none; animation: fxGhost .38s ease-out forwards; }
+        @keyframes fxGhost { 0% { scale: 1; opacity: 1; filter: brightness(2.2); } 100% { scale: 1.9; opacity: 0; filter: brightness(4) blur(2px); } }
+        .fx-banner { position: fixed; left: 50%; top: 32%; transform: translate(-50%,-50%); text-align: center; pointer-events: none; animation: fxBanner 1.5s cubic-bezier(.2,.9,.2,1) forwards; }
+        .fx-banner b { display: block; font-size: 2.4rem; font-weight: 900; letter-spacing: .12em; color: #fff; text-shadow: 0 0 18px var(--bc, #3b82f6), 0 0 40px var(--bc, #3b82f6), 0 3px 0 rgba(0,0,0,.5); white-space: nowrap; }
+        .fx-banner span { display: block; margin: 6px auto 0; height: 4px; width: 100%; background: linear-gradient(90deg, transparent, var(--bc, #3b82f6), #fff, var(--bc, #3b82f6), transparent); box-shadow: 0 0 14px var(--bc, #3b82f6); }
+        @keyframes fxBanner {
+            0% { opacity: 0; transform: translate(-150%,-50%) skewX(-18deg) scale(1.1); }
+            22% { opacity: 1; transform: translate(-50%,-50%) skewX(0) scale(1); }
+            75% { opacity: 1; transform: translate(-50%,-50%) scale(1.04); }
+            100% { opacity: 0; transform: translate(60%,-50%) skewX(18deg) scale(1); }
+        }
+        .fx-confetti { position: fixed; top: -14px; width: 9px; height: 14px; pointer-events: none; animation: fxFall linear forwards; }
+        @keyframes fxFall {
+            0% { transform: translate3d(0,0,0) rotate(0deg) rotateY(0deg); opacity: 1; }
+            100% { transform: translate3d(var(--sway), 110vh, 0) rotate(var(--rot)) rotateY(540deg); opacity: .9; }
+        }
+        /* shake */
+        @keyframes fxShakeHard { 0%,100% { transform: translate(0,0) rotate(0); } 12% { transform: translate(-12px,5px) rotate(-.8deg); } 25% { transform: translate(11px,-6px) rotate(.8deg); } 38% { transform: translate(-9px,-4px) rotate(-.5deg); } 52% { transform: translate(8px,5px) rotate(.5deg); } 68% { transform: translate(-5px,2px); } 84% { transform: translate(3px,-2px); } }
+        @keyframes fxShakeSoft { 0%,100% { transform: translate(0,0); } 20% { transform: translate(-5px,2px); } 40% { transform: translate(5px,-2px); } 60% { transform: translate(-3px,1px); } 80% { transform: translate(2px,-1px); } }
+        .fx-shake-hard { animation: fxShakeHard .5s ease-out !important; }
+        .fx-shake-soft { animation: fxShakeSoft .3s ease-out !important; }
+        @keyframes fxHeartShake { 0%,100% { transform: translateX(0) scale(1); } 20% { transform: translateX(-4px) scale(1.25); } 40% { transform: translateX(4px) scale(1.25); } 60% { transform: translateX(-3px) scale(1.1); } 80% { transform: translateX(3px); } }
+        .fx-heart-shake { animation: fxHeartShake .5s ease-out; filter: drop-shadow(0 0 6px #ef4444); }
+        /* falling tiles */
+        .fx-drop { animation: fxDropIn .38s cubic-bezier(.2,1.4,.4,1), fxGlow 1.3s ease-in-out .38s infinite; }
+        @keyframes fxDropIn { from { scale: .2; opacity: 0; rotate: -25deg; } to { scale: 1; opacity: 1; rotate: 0deg; } }
+        @keyframes fxGlow {
+            0%,100% { rotate: -2deg; filter: drop-shadow(0 0 5px rgba(96,165,250,.55)); }
+            50% { rotate: 2deg; filter: drop-shadow(0 0 14px rgba(147,197,253,1)); }
+        }
+        .fx-danger { animation: fxDanger .22s linear infinite !important; border-color: #ef4444 !important; }
+        @keyframes fxDanger {
+            0%,100% { rotate: -4deg; scale: 1.06; filter: drop-shadow(0 0 8px #ef4444) brightness(1.1); }
+            50% { rotate: 4deg; scale: 1.12; filter: drop-shadow(0 0 18px #ef4444) brightness(1.4); }
+        }
+        .fx-arena-flash { animation: fxArenaFlash .3s ease-out; }
+        @keyframes fxArenaFlash { 0% { filter: brightness(1.9) saturate(1.4); } 100% { filter: brightness(1); } }
+        /* arena ambience */
+        #s1-arena::before, #s2-arena::before { content: ''; position: absolute; inset: -50% 0 0 0; pointer-events: none; opacity: .55;
+            background-image: radial-gradient(2px 2px at 20px 30px, #fff, transparent), radial-gradient(1.5px 1.5px at 90px 80px, #93c5fd, transparent), radial-gradient(2px 2px at 150px 20px, #fde68a, transparent), radial-gradient(1.5px 1.5px at 230px 120px, #fff, transparent);
+            background-size: 260px 160px; animation: fxStars 7s linear infinite; }
+        @keyframes fxStars { from { transform: translateY(0); } to { transform: translateY(160px); } }
+        #s1-arena > div:first-child, #s2-arena > div:first-child { animation: fxLine 1.1s ease-in-out infinite; }
+        @keyframes fxLine { 0%,100% { opacity: .6; } 50% { opacity: 1; } }
+        /* boss */
+        #boss-sprite { filter: drop-shadow(0 0 12px rgba(239,68,68,.75)); }
+        #boss-attack-timer.bg-red-500 { animation: fxTimerPulse .35s ease-in-out infinite; }
+        @keyframes fxTimerPulse { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.9) drop-shadow(0 0 6px #ef4444); } }
+        #boss-kana-target { animation: fxTargetIn .35s cubic-bezier(.2,1.4,.4,1); }
+        @keyframes fxTargetIn { from { scale: .5; opacity: 0; } to { scale: 1; opacity: 1; } }
+        .fx-hp-flash { filter: brightness(2.6) saturate(.3); }
+        .fx-boss-dying { animation: fxBossDie 1.15s ease-in forwards !important; }
+        @keyframes fxBossDie {
+            0% { filter: brightness(1); transform: translate(0,0) scale(1); opacity: 1; }
+            10% { filter: brightness(3) saturate(0); transform: translate(-9px,3px) scale(1.02); }
+            20% { filter: brightness(1); transform: translate(9px,-3px); }
+            30% { filter: brightness(3) saturate(0); transform: translate(-8px,-3px); }
+            40% { filter: brightness(1); transform: translate(8px,3px); }
+            50% { filter: brightness(3) saturate(0); transform: translate(-7px,2px) scale(1.08); }
+            62% { filter: brightness(1); transform: translate(7px,-2px) scale(1.1); }
+            80% { filter: brightness(5) saturate(0); transform: scale(1.35); opacity: 1; }
+            100% { filter: brightness(8) saturate(0); transform: scale(1.7); opacity: 0; }
+        }
+        .fx-pop { animation: fxPop .7s cubic-bezier(.2,1.6,.4,1); }
+        @keyframes fxPop { 0% { transform: scale(0) rotate(-40deg); } 60% { transform: scale(1.25) rotate(8deg); } 100% { transform: scale(1) rotate(0); } }
+        .fx-trophy { animation: fxTrophy 1.6s ease-in-out infinite; filter: drop-shadow(0 0 14px rgba(250,204,21,.9)); }
+        @keyframes fxTrophy { 0%,100% { transform: translateY(0) rotate(-6deg) scale(1); } 50% { transform: translateY(-8px) rotate(6deg) scale(1.12); } }
+        @media (prefers-reduced-motion: reduce) { .fx-particle, .fx-confetti, .fx-flash, .fx-vignette { display: none; } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col relative overflow-x-hidden">
+
+    <!-- Navbar -->
+    <nav class="bg-white shadow-lg border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-md mx-auto px-4 w-full">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex-shrink-0 flex items-center">
+                    <a href="/" class="text-slate-400 hover:text-primary transition-colors p-2" title="Kembali ke Home">
+                        <i class="fa-solid fa-arrow-left text-xl"></i>
+                    </a>
+                </div>
+                <div class="flex-grow text-center font-bold text-lg text-slate-700" id="game-nav-title">
+                    <i class="fa-solid fa-gamepad text-primary mr-1.5"></i>Kana Arcade
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-toggle-audio" title="Mute / Unmute Musik Arcade"
+                            class="w-9 h-9 rounded-xl bg-blue-50 text-primary hover:bg-blue-100 flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-volume-high text-sm" id="audio-icon"></i>
+                    </button>
+                    <button id="btn-change-day" class="hidden text-xs font-bold text-slate-500 hover:text-primary bg-slate-100 px-2.5 py-2 rounded-xl transition-colors">
+                        Day
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main SPA Container -->
+    <main class="flex-grow max-w-md mx-auto w-full px-4 py-6 flex flex-col justify-center items-center" id="game-container"></main>
+
+    <script>
+
+        // =========================================================================
+        // FX ENGINE: PARTIKEL, LEDAKAN, FLASH, SLASH, CONFETTI (VISUAL ONLY)
+        // =========================================================================
+        const FX = (() => {
+            let layer = null;
+            const L = () => {
+                if (!layer || !layer.isConnected) {
+                    layer = document.createElement('div');
+                    layer.id = 'fx-layer';
+                    document.body.appendChild(layer);
+                }
+                return layer;
+            };
+            const rnd = (a, b) => a + Math.random() * (b - a);
+            const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+            const later = (el, ms) => setTimeout(() => el.remove(), ms);
+            const center = (el) => {
+                const r = el.getBoundingClientRect();
+                return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, l: r.left, t: r.top };
+            };
+
+            const burst = (x, y, o = {}) => {
+                const { count = 16, colors = ['#fff', '#fbbf24', '#f97316', '#ef4444'], dist = [40, 100], size = [4, 9], dur = [450, 850], gravity = 35, chars = null } = o;
+                const layerEl = L();
+                for (let i = 0; i < count; i++) {
+                    const p = document.createElement('div');
+                    p.className = 'fx-particle';
+                    const a = Math.random() * Math.PI * 2;
+                    const d = rnd(dist[0], dist[1]);
+                    const s = rnd(size[0], size[1]);
+                    const c = pick(colors);
+                    const t = rnd(dur[0], dur[1]);
+                    p.style.cssText = `left:${x}px;top:${y}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d + gravity}px;--rot:${rnd(-360, 360)}deg;animation-duration:${t}ms;`;
+                    if (chars) {
+                        p.textContent = pick(chars);
+                        p.style.color = c;
+                        p.style.fontSize = `${s * 2.2}px`;
+                        p.style.textShadow = `0 0 8px ${c}`;
+                    } else {
+                        p.style.width = p.style.height = `${s}px`;
+                        p.style.background = c;
+                        p.style.boxShadow = `0 0 ${s * 2}px ${c}`;
+                        if (Math.random() > .5) p.style.borderRadius = '50%';
+                    }
+                    layerEl.appendChild(p);
+                    later(p, t + 60);
+                }
+            };
+
+            const ring = (x, y, color = '#fff', scale = 6) => {
+                const r = document.createElement('div');
+                r.className = 'fx-ring';
+                r.style.cssText = `left:${x}px;top:${y}px;border-color:${color};box-shadow:0 0 16px ${color}, inset 0 0 12px ${color};--rs:${scale};`;
+                L().appendChild(r);
+                later(r, 620);
+            };
+
+            const flash = (color = '#fff', opacity = .4) => {
+                const f = document.createElement('div');
+                f.className = 'fx-flash';
+                f.style.cssText = `background:${color};--fo:${opacity};`;
+                L().appendChild(f);
+                later(f, 400);
+            };
+
+            const vignette = (color = 'rgba(239,68,68,.7)') => {
+                const v = document.createElement('div');
+                v.className = 'fx-vignette';
+                v.style.setProperty('--vc', color);
+                L().appendChild(v);
+                later(v, 650);
+            };
+
+            const text = (x, y, str, color = '#fde047', size = 22) => {
+                const t = document.createElement('div');
+                t.className = 'fx-text';
+                t.textContent = str;
+                t.style.cssText = `left:${x}px;top:${y}px;color:${color};font-size:${size}px;--tx:${rnd(-24, 24)}px;`;
+                L().appendChild(t);
+                later(t, 950);
+            };
+
+            const slash = (x, y, color = '#fde68a', angle = -35, delay = 0) => {
+                setTimeout(() => {
+                    const s = document.createElement('div');
+                    s.className = 'fx-slash';
+                    s.style.cssText = `left:${x}px;top:${y}px;--sc:${color};--sr:${angle}deg;`;
+                    L().appendChild(s);
+                    later(s, 380);
+                }, delay);
+            };
+
+            const shake = (el, hard = false) => {
+                if (!el) return;
+                const cls = hard ? 'fx-shake-hard' : 'fx-shake-soft';
+                el.classList.remove('animate-shake', 'fx-shake-hard', 'fx-shake-soft');
+                void el.offsetWidth;
+                el.classList.add(cls);
+                setTimeout(() => el.classList.remove(cls), hard ? 520 : 320);
+            };
+
+            const shakeHearts = () => {
+                document.querySelectorAll('[id$="-hearts"]').forEach(h => {
+                    h.classList.remove('fx-heart-shake');
+                    void h.offsetWidth;
+                    h.classList.add('fx-heart-shake');
+                    const c = center(h);
+                    burst(c.x, c.y, { count: 8, colors: ['#ef4444', '#fb7185', '#fecaca'], chars: ['♥'], dist: [20, 55], size: [5, 9], gravity: 25 });
+                    setTimeout(() => h.classList.remove('fx-heart-shake'), 520);
+                });
+            };
+
+            const ghost = (el, tint) => {
+                const r = el.getBoundingClientRect();
+                const g = el.cloneNode(true);
+                g.className = el.className + ' fx-ghost';
+                g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;${tint ? 'border-color:' + tint + ';' : ''}`;
+                L().appendChild(g);
+                later(g, 420);
+            };
+
+            // ---------- PUBLIC ----------
+            const dropExplode = (el, comboNow) => {
+                const combo = comboNow + 1;
+                const c = center(el);
+                const hot = combo >= 5;
+                ghost(el);
+                burst(c.x, c.y, {
+                    count: 16 + Math.min(combo * 2, 18),
+                    colors: hot ? ['#fff', '#fde047', '#fb923c', '#f472b6'] : ['#fff', '#60a5fa', '#34d399', '#fbbf24']
+                });
+                burst(c.x, c.y, { count: 6, colors: ['#fff'], dist: [60, 130], size: [2, 3], dur: [300, 500], gravity: 0 });
+                ring(c.x, c.y, hot ? '#fde047' : '#60a5fa', 4 + Math.min(combo * .3, 3));
+                if (el.parentElement) {
+                    const a = el.parentElement;
+                    a.classList.remove('fx-arena-flash');
+                    void a.offsetWidth;
+                    a.classList.add('fx-arena-flash');
+                }
+                if (combo >= 3) {
+                    const col = combo >= 10 ? '#f472b6' : combo >= 5 ? '#fb923c' : '#fde047';
+                    text(c.x, c.y - 24, `COMBO x${combo}`, col, Math.min(20 + combo * 1.5, 34));
+                }
+                if (combo > 0 && combo % 5 === 0) {
+                    flash('#fde047', .28);
+                    shake(document.querySelector('[id^="stage"][id$="-wrapper"]'), false);
+                }
+            };
+
+            const missImpact = (el) => {
+                const c = center(el);
+                burst(c.x, c.y, { count: 14, colors: ['#ef4444', '#f97316', '#fecaca', '#7f1d1d'], dist: [30, 85], gravity: 50 });
+                ring(c.x, c.y, '#ef4444', 5);
+                vignette('rgba(239,68,68,.75)');
+                flash('#ef4444', .22);
+                shakeHearts();
+            };
+
+            let trailLast = new WeakMap();
+            const trail = (el) => {
+                const now = performance.now();
+                if (now - (trailLast.get(el) || 0) < 70) return;
+                trailLast.set(el, now);
+                const c = center(el);
+                burst(c.x + rnd(-10, 10), c.y - c.h / 2, { count: 1, colors: ['#bfdbfe', '#fff', '#fde68a'], dist: [4, 14], size: [2, 4], dur: [300, 520], gravity: -14 });
+            };
+
+            const bossHit = (sprite, crit, dmg) => {
+                const c = center(sprite);
+                const col = crit ? '#fde047' : '#fb923c';
+                slash(c.x, c.y, col, -35, 0);
+                if (crit) slash(c.x, c.y, '#fff', 35, 90);
+                burst(c.x, c.y, { count: crit ? 34 : 20, colors: ['#fff', col, '#ef4444', '#f97316'], dist: [50, crit ? 140 : 105], size: [4, 10] });
+                burst(c.x, c.y, { count: 8, colors: ['#fff'], dist: [90, 160], size: [2, 3], dur: [250, 450], gravity: 0 });
+                ring(c.x, c.y, col, crit ? 8 : 6);
+                flash(crit ? '#fde047' : '#ffffff', crit ? .38 : .22);
+                if (crit) vignette('rgba(250,204,21,.45)');
+                text(c.x + rnd(-30, 30), c.y - c.h * .25, crit ? `CRITICAL -${dmg}` : `-${dmg}`, crit ? '#fde047' : '#fb923c', crit ? 30 : 24);
+                shake(document.getElementById('stage3-wrapper'), crit);
+                const bar = document.getElementById('boss-hp-bar');
+                if (bar) {
+                    bar.classList.add('fx-hp-flash');
+                    setTimeout(() => bar.classList.remove('fx-hp-flash'), 260);
+                }
+            };
+
+            const bossAttack = (sprite) => {
+                const c = center(sprite);
+                ring(c.x, c.y + c.h * .3, '#a78bfa', 8);
+                ring(c.x, c.y + c.h * .3, '#ef4444', 6);
+                burst(c.x, c.y + c.h * .35, { count: 18, colors: ['#a78bfa', '#6366f1', '#ef4444', '#fff'], dist: [50, 120], gravity: 20 });
+                vignette('rgba(239,68,68,.8)');
+                flash('#ef4444', .28);
+                shake(document.getElementById('stage3-wrapper'), true);
+                shakeHearts();
+            };
+
+            const bossDeath = (sprite, cb) => {
+                sprite.classList.remove('animate-boss-float', 'animate-boss-hit', 'animate-boss-attack');
+                void sprite.offsetWidth;
+                sprite.classList.add('fx-boss-dying');
+                const wrapper = document.getElementById('stage3-wrapper');
+                let n = 0;
+                const iv = setInterval(() => {
+                    const c = center(sprite);
+                    const x = c.x + rnd(-c.w * .5, c.w * .5);
+                    const y = c.y + rnd(-c.h * .5, c.h * .5);
+                    burst(x, y, { count: 14, colors: ['#fff', '#fde047', '#fb923c', '#ef4444'], dist: [30, 90], size: [4, 10] });
+                    ring(x, y, pick(['#fde047', '#fb923c', '#fff']), 3.5);
+                    flash('#fb923c', .12);
+                    shake(wrapper, false);
+                    if (++n >= 8) clearInterval(iv);
+                }, 120);
+                setTimeout(() => {
+                    const c = center(sprite);
+                    flash('#ffffff', .95);
+                    vignette('rgba(255,255,255,.9)');
+                    burst(c.x, c.y, { count: 80, colors: ['#fff', '#fde047', '#fb923c', '#ef4444', '#a78bfa'], dist: [80, 260], size: [5, 14], dur: [700, 1300], gravity: 70 });
+                    burst(c.x, c.y, { count: 16, colors: ['#fde047', '#fff'], chars: ['★', '✦'], dist: [90, 230], size: [6, 12], dur: [800, 1400], gravity: 40 });
+                    ring(c.x, c.y, '#fff', 14);
+                    ring(c.x, c.y, '#fde047', 10);
+                    ring(c.x, c.y, '#ef4444', 7);
+                    shake(wrapper, true);
+                }, 1020);
+                setTimeout(cb, 1650);
+            };
+
+            const confetti = (n = 60, spread = true) => {
+                const layerEl = L();
+                const colors = ['#f87171', '#fbbf24', '#34d399', '#60a5fa', '#a78bfa', '#f472b6', '#fff'];
+                for (let i = 0; i < n; i++) {
+                    setTimeout(() => {
+                        const p = document.createElement('div');
+                        const t = rnd(1800, 3400);
+                        p.className = 'fx-confetti';
+                        p.style.cssText = `left:${rnd(0, 100)}%;background:${pick(colors)};--sway:${rnd(-120, 120)}px;--rot:${rnd(360, 1080)}deg;animation-duration:${t}ms;${Math.random() > .6 ? 'border-radius:50%;width:10px;height:10px;' : ''}`;
+                        layerEl.appendChild(p);
+                        later(p, t + 60);
+                    }, spread ? i * 22 : 0);
+                }
+            };
+
+            const fireworks = (times = 6) => {
+                for (let i = 0; i < times; i++) {
+                    setTimeout(() => {
+                        const x = rnd(window.innerWidth * .15, window.innerWidth * .85);
+                        const y = rnd(window.innerHeight * .12, window.innerHeight * .5);
+                        const cols = pick([['#fde047', '#fff', '#fb923c'], ['#60a5fa', '#fff', '#a78bfa'], ['#f472b6', '#fff', '#fb7185'], ['#34d399', '#fff', '#fde047']]);
+                        burst(x, y, { count: 28, colors: cols, dist: [60, 150], size: [3, 7], dur: [700, 1200], gravity: 50 });
+                        ring(x, y, cols[0], 7);
+                    }, i * 340);
+                }
+            };
+
+            const banner = (title, color = '#3b82f6') => {
+                const b = document.createElement('div');
+                b.className = 'fx-banner';
+                b.style.setProperty('--bc', color);
+                b.innerHTML = `<b>${title}</b><span></span>`;
+                L().appendChild(b);
+                later(b, 1550);
+                flash(color, .22);
+            };
+
+            const stageClear = () => {
+                flash('#34d399', .3);
+                confetti(70);
+                burst(window.innerWidth * .15, window.innerHeight * .55, { count: 24, colors: ['#fde047', '#34d399', '#60a5fa', '#fff'], dist: [80, 200], gravity: 80 });
+                burst(window.innerWidth * .85, window.innerHeight * .55, { count: 24, colors: ['#fde047', '#34d399', '#60a5fa', '#fff'], dist: [80, 200], gravity: 80 });
+                const icon = document.querySelector('.fa-check');
+                if (icon && icon.parentElement) {
+                    icon.parentElement.classList.add('fx-pop');
+                    const c = center(icon.parentElement);
+                    ring(c.x, c.y, '#34d399', 9);
+                    ring(c.x, c.y, '#fff', 6);
+                }
+            };
+
+            const victory = () => {
+                flash('#fde047', .45);
+                confetti(140);
+                fireworks(7);
+                const t = document.querySelector('.fa-trophy');
+                if (t) {
+                    t.classList.add('fx-trophy');
+                    const c = center(t);
+                    ring(c.x, c.y, '#fde047', 10);
+                    burst(c.x, c.y, { count: 30, colors: ['#fde047', '#fff', '#fb923c'], chars: ['★', '✦'], dist: [60, 160], gravity: 30 });
+                }
+            };
+
+            const gameOver = () => {
+                vignette('rgba(127,29,29,.9)');
+                flash('#ef4444', .3);
+                const c = { x: window.innerWidth / 2, y: window.innerHeight * .4 };
+                burst(c.x, c.y, { count: 22, colors: ['#6b7280', '#374151', '#9ca3af', '#7f1d1d'], dist: [30, 110], size: [6, 14], dur: [800, 1400], gravity: -20 });
+            };
+
+            return { dropExplode, missImpact, trail, bossHit, bossAttack, bossDeath, confetti, banner, stageClear, victory, gameOver };
+        })();
+
+        // =========================================================================
+        // ARCADE AUDIO ENGINE (WEB AUDIO API CHIPTUNE BGM & SFX)
+        // =========================================================================
+        const ArcadeAudio = (() => {
+            let ctx = null;
+            let isMuted = false;
+            let bgmInterval = null;
+            let currentBgmMode = null;
+            let stepIndex = 0;
+
+            const initContext = () => {
+                if (!ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) ctx = new AudioCtx();
+                }
+                if (ctx && ctx.state === 'suspended') {
+                    ctx.resume().catch(() => {});
+                }
+            };
+
+            const playTone = (freq, duration, type = 'square', volume = 0.08, delay = 0, slideToFreq = null) => {
+                if (isMuted || !freq) return;
+                initContext();
+                if (!ctx) return;
+
+                const now = ctx.currentTime + delay;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                if (slideToFreq) {
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideToFreq), now + duration);
+                }
+
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.linearRampToValueAtTime(volume, now + 0.01);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + duration + 0.02);
+            };
+
+            const playNoise = (duration, volume = 0.08, delay = 0) => {
+                if (isMuted) return;
+                initContext();
+                if (!ctx) return;
+
+                const now = ctx.currentTime + delay;
+                const bufferSize = Math.floor(ctx.sampleRate * duration);
+                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+
+                const noise = ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(900, now);
+
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(volume, now);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+
+                noise.start(now);
+                noise.stop(now + duration);
+            };
+
+            const BGM_TRACKS = {
+                MENU: {
+                    tempoMs: 210,
+                    lead: [523.25, 0, 587.33, 659.25, 783.99, 0, 659.25, 587.33, 523.25, 0, 392.00, 440.00, 523.25, 587.33, 523.25, 0],
+                    bass: [130.81, 196.00, 130.81, 196.00, 146.83, 220.00, 146.83, 220.00, 130.81, 196.00, 130.81, 196.00, 196.00, 246.94, 130.81, 196.00]
+                },
+                STAGE: {
+                    tempoMs: 165,
+                    lead: [587.33, 659.25, 783.99, 880.00, 783.99, 659.25, 587.33, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 880.00, 783.99],
+                    bass: [146.83, 146.83, 220.00, 220.00, 130.81, 130.81, 196.00, 196.00, 146.83, 146.83, 220.00, 220.00, 196.00, 220.00, 261.63, 220.00]
+                },
+                BOSS: {
+                    tempoMs: 135,
+                    lead: [440.00, 466.16, 659.25, 698.46, 659.25, 466.16, 440.00, 329.63, 440.00, 466.16, 659.25, 880.00, 932.33, 880.00, 698.46, 659.25],
+                    bass: [110.00, 110.00, 116.54, 116.54, 164.81, 164.81, 174.61, 164.81, 110.00, 110.00, 116.54, 116.54, 174.61, 164.81, 116.54, 110.00]
+                }
+            };
+
+            const stopBgm = () => {
+                if (bgmInterval) {
+                    clearInterval(bgmInterval);
+                    bgmInterval = null;
+                }
+                currentBgmMode = null;
+            };
+
+            const startBgm = (mode) => {
+                if (currentBgmMode === mode && bgmInterval) return;
+                stopBgm();
+                const track = BGM_TRACKS[mode];
+                if (!track) return;
+
+                currentBgmMode = mode;
+                stepIndex = 0;
+
+                bgmInterval = setInterval(() => {
+                    if (isMuted || !ctx || ctx.state !== 'running') return;
+                    const idx = stepIndex % track.lead.length;
+                    const leadNote = track.lead[idx];
+                    const bassNote = track.bass[idx];
+
+                    if (leadNote > 0) {
+                        playTone(leadNote, (track.tempoMs / 1000) * 0.85, 'square', 0.032);
+                    }
+                    if (bassNote > 0) {
+                        playTone(bassNote, (track.tempoMs / 1000) * 0.9, 'triangle', 0.05);
+                    }
+                    if (mode === 'BOSS' && idx % 4 === 2) {
+                        playNoise(0.04, 0.025);
+                    }
+                    stepIndex++;
+                }, track.tempoMs);
+            };
+
+            const sfx = {
+                uiClick: () => {
+                    playTone(740, 0.06, 'square', 0.06);
+                    playTone(987.77, 0.08, 'square', 0.06, 0.05);
+                },
+                typeTick: () => {
+                    const pitch = 520 + Math.random() * 140;
+                    playTone(pitch, 0.035, 'triangle', 0.05);
+                },
+                hitCombo: (combo = 1) => {
+                    const boost = Math.min(combo * 28, 360);
+                    playTone(587.33 + boost, 0.08, 'square', 0.08, 0);
+                    playTone(880.00 + boost, 0.14, 'square', 0.08, 0.06);
+                },
+                bossSlash: (isCritical = false) => {
+                    playNoise(0.14, isCritical ? 0.14 : 0.09, 0);
+                    playTone(320, 0.14, 'sawtooth', 0.11, 0, 95);
+                    if (isCritical) {
+                        playTone(783.99, 0.09, 'square', 0.09, 0.07);
+                        playTone(1046.50, 0.16, 'square', 0.1, 0.14);
+                    } else {
+                        playTone(659.25, 0.12, 'square', 0.08, 0.08);
+                    }
+                },
+                damage: () => {
+                    playNoise(0.16, 0.11, 0);
+                    playTone(210, 0.24, 'sawtooth', 0.11, 0, 68);
+                },
+                timerWarning: () => {
+                    playTone(987.77, 0.05, 'square', 0.04);
+                },
+                stageClear: () => {
+                    const notes = [523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((n, i) => playTone(n, 0.14, 'square', 0.08, i * 0.09));
+                },
+                victory: () => {
+                    stopBgm();
+                    const fanfare = [
+                        { f: 523.25, d: 0.12, t: 0.00 },
+                        { f: 523.25, d: 0.12, t: 0.13 },
+                        { f: 523.25, d: 0.12, t: 0.26 },
+                        { f: 659.25, d: 0.22, t: 0.40 },
+                        { f: 587.33, d: 0.16, t: 0.64 },
+                        { f: 659.25, d: 0.16, t: 0.82 },
+                        { f: 783.99, d: 0.42, t: 1.00 }
+                    ];
+                    fanfare.forEach(n => playTone(n.f, n.d, 'square', 0.09, n.t));
+                },
+                gameOver: () => {
+                    stopBgm();
+                    const notes = [
+                        { f: 392.00, d: 0.18, t: 0.00 },
+                        { f: 369.99, d: 0.18, t: 0.20 },
+                        { f: 349.23, d: 0.18, t: 0.40 },
+                        { f: 329.63, d: 0.45, t: 0.60 }
+                    ];
+                    notes.forEach(n => playTone(n.f, n.d, 'sawtooth', 0.08, n.t));
+                }
+            };
+
+            const toggleMute = () => {
+                initContext();
+                isMuted = !isMuted;
+                return isMuted;
+            };
+
+            return {
+                initContext,
+                startBgm,
+                stopBgm,
+                toggleMute,
+                getMuted: () => isMuted,
+                sfx
+            };
+        })();
+
+        ['pointerdown', 'keydown'].forEach(evt => {
+            document.addEventListener(evt, () => ArcadeAudio.initContext(), { once: true });
+        });
+
+        const btnToggleAudio = document.getElementById('btn-toggle-audio');
+        const audioIcon = document.getElementById('audio-icon');
+        btnToggleAudio.onclick = () => {
+            const muted = ArcadeAudio.toggleMute();
+            if (muted) {
+                audioIcon.className = 'fa-solid fa-volume-xmark text-sm';
+                btnToggleAudio.className = 'w-9 h-9 rounded-xl bg-slate-100 text-slate-400 hover:bg-slate-200 flex items-center justify-center transition-colors';
+            } else {
+                audioIcon.className = 'fa-solid fa-volume-high text-sm';
+                btnToggleAudio.className = 'w-9 h-9 rounded-xl bg-blue-50 text-primary hover:bg-blue-100 flex items-center justify-center transition-colors';
+                ArcadeAudio.sfx.uiClick();
+            }
+        };
+
+        // =========================================================================
+        // STORAGE UTILS
+        // =========================================================================
+        const getStorage = (key, defaultValue) => {
+            const data = localStorage.getItem(key);
+            return data ? JSON.parse(data) : defaultValue;
+        };
+        const setStorage = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+
+        const ensureUser = () => {
+            let user = getStorage('user', null);
+            if (!user) {
+                user = { name: 'Student', exp: 0, level: 1, unlockedDays: [1], stats: { correct: 0, wrong: 0, reviews: 0 } };
+                setStorage('user', user);
+            }
+            if (!user.gameHighScores) user.gameHighScores = {};
+            if (!user.gameHistory) user.gameHistory = [];
+            return user;
+        };
+
+        // =========================================================================
+        // GENERATOR ASSET MONSTER PIXEL ART (DATA URI BASE64 PNG)
+        // =========================================================================
+        const generateMonsterBase64 = (isHurt = false) => {
+            const canvas = document.createElement('canvas');
+            const size = 16;
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            const palette = {
+                '.': null,
+                'K': '#1e1b4b',
+                'H': '#fbbf24',
+                'W': '#fef08a',
+                'R': isHurt ? '#ffffff' : '#dc2626',
+                'D': isHurt ? '#fecaca' : '#991b1b',
+                'E': isHurt ? '#ef4444' : '#facc15',
+                'F': '#ffffff',
+                'B': '#312e81',
+                'A': '#6366f1'
+            };
+
+            const sprite = [
+                '..H..........H..',
+                '.WH..........HW.',
+                '.WH.KKKKKKKK.HW.',
+                '..KKKKRRRRKKKK..',
+                '.KKRRRRRRRRRRKK.',
+                '.KRRRRRRRRRRRRK.',
+                '.KRKKKRRRRKKKRK.',
+                '.KRKEKRRRRKEKRK.',
+                '.KRRRRDDDDDRRRK.',
+                '.KRRKKKKKKKKRRK.',
+                '..KKFKKKKKKFKK..',
+                '...KKKKKKKKKK...',
+                '..KBBBBAAABBBBK.',
+                '.KBBBAABBAABBBBK',
+                '.KKBBBBBBBBBBKK.',
+                '...KKK....KKK...'
+            ];
+
+            for (let y = 0; y < size; y++) {
+                for (let x = 0; x < size; x++) {
+                    const color = palette[sprite[y][x]];
+                    if (color) {
+                        ctx.fillStyle = color;
+                        ctx.fillRect(x, y, 1, 1);
+                    }
+                }
+            }
+            return canvas.toDataURL('image/png');
+        };
+
+        const MONSTER_IDLE_BASE64 = generateMonsterBase64(false);
+        const MONSTER_HURT_BASE64 = generateMonsterBase64(true);
+
+        // --- KATA STAGE 2 SESUAI DAY DARI KANA.JSON ---
+        const STAGE2_WORDS_BY_DAY = {
+            1: [
+                { romaji: 'AO', hiragana: 'あお' },
+                { romaji: 'AI', hiragana: 'あい' },
+                { romaji: 'KAO', hiragana: 'かお' },
+                { romaji: 'KOI', hiragana: 'こい' },
+                { romaji: 'IKE', hiragana: 'いけ' },
+                { romaji: 'EKI', hiragana: 'えき' },
+                { romaji: 'KAKU', hiragana: 'かく' },
+                { romaji: 'KIKU', hiragana: 'きく' }
+            ],
+            2: [
+                { romaji: 'SUSHI', hiragana: 'すし' },
+                { romaji: 'SOTO', hiragana: 'そと' },
+                { romaji: 'SHITA', hiragana: 'した' },
+                { romaji: 'TETSU', hiragana: 'てつ' },
+                { romaji: 'TATE', hiragana: 'たて' },
+                { romaji: 'TACHI', hiragana: 'たち' },
+                { romaji: 'SETO', hiragana: 'せと' },
+                { romaji: 'SASA', hiragana: 'ささ' }
+            ]
+        };
+
+        const shuffle = (arr) => {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        };
+
+        // --- GAME STATE ---
+        const container = document.getElementById('game-container');
+        const btnChangeDay = document.getElementById('btn-change-day');
+
+        let gameState = {
+            allKana: [],
+            day: 1,
+            dayData: [],
+            stage: 'SELECT_DAY',
+            score: 0,
+            hearts: 5,
+            maxHearts: 5,
+            combo: 0,
+            correctCount: 0,
+            wrongCount: 0,
+            rafId: null,
+            timerId: null
+        };
+
+        const clearLoops = () => {
+            if (gameState.rafId) {
+                cancelAnimationFrame(gameState.rafId);
+                gameState.rafId = null;
+            }
+            if (gameState.timerId) {
+                clearInterval(gameState.timerId);
+                gameState.timerId = null;
+            }
+        };
+
+        // --- INISIALISASI GAME ---
+        const initGame = async () => {
+            ensureUser();
+            const res = await fetch('/data/kana.json');
+            const data = await res.json();
+            gameState.allKana = [...data.hiragana, ...data.katakana];
+
+            const params = new URLSearchParams(window.location.search);
+            const queryDay = params.get('day');
+            const sessionDay = sessionStorage.getItem('selectedGameDay');
+
+            if (queryDay || sessionDay) {
+                const pickedDay = parseInt(queryDay || sessionDay, 10);
+                sessionStorage.removeItem('selectedGameDay');
+                if (window.location.search) {
+                    window.history.replaceState({}, '', '/game');
+                }
+                startGameForDay(pickedDay);
+            } else {
+                renderDaySelector();
+            }
+        };
+
+        btnChangeDay.onclick = () => {
+            ArcadeAudio.sfx.uiClick();
+            clearLoops();
+            renderDaySelector();
+        };
+
+        // --- 0. HALAMAN PILIH DAY ---
+        const renderDaySelector = () => {
+            clearLoops();
+            gameState.stage = 'SELECT_DAY';
+            ArcadeAudio.startBgm('MENU');
+            btnChangeDay.classList.add('hidden');
+            document.getElementById('game-nav-title').innerHTML = `<i class="fa-solid fa-gamepad text-primary mr-1.5"></i>Kana Boss Game`;
+
+            const user = ensureUser();
+            const highScores = user.gameHighScores || {};
+            const hiraganaDays = [1, 2];
+
+            const cardsHtml = hiraganaDays.map(day => {
+                const items = gameState.allKana.filter(k => k.day === day);
+                const best = highScores[day] || 0;
+                return `
+                    <div onclick="ArcadeAudio.sfx.uiClick(); startGameForDay(${day})" 
+                         class="bg-white rounded-2xl shadow-md border-2 border-slate-200 hover:border-primary p-5 cursor-pointer active:scale-95 transition-all">
+                        <div class="flex justify-between items-center mb-3">
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider text-primary bg-blue-50 px-2.5 py-1 rounded-lg">Stage Challenge</span>
+                                <h3 class="text-xl font-bold text-slate-800 mt-2">Hiragana - Day ${day}</h3>
+                            </div>
+                            <div class="w-12 h-12 rounded-2xl bg-primary text-white flex items-center justify-center text-xl shadow-sm">
+                                <i class="fa-solid fa-play"></i>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-2 text-lg text-slate-700 mb-3">
+                            ${items.map(k => `<span class="bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-lg">${k.huruf}</span>`).join('')}
+                        </div>
+                        <div class="flex justify-between items-center text-xs text-slate-500 pt-2 border-t border-slate-100">
+                            <span>3 Stage • Boss Battle</span>
+                            <span class="font-bold text-amber-500"><i class="fa-solid fa-trophy mr-1"></i>Best: ${best} PTS</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            container.innerHTML = `
+                <div class="w-full animate-slideIn">
+                    <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-6 mb-6 text-center">
+                        <img src="${MONSTER_IDLE_BASE64}" alt="Kana Oni Boss" class="w-20 h-20 mx-auto mb-3 pixel-art animate-boss-float">
+                        <h2 class="text-2xl font-bold text-slate-800">Pilih Arena Bermain</h2>
+                        <p class="text-sm text-slate-500 mt-1">Taklukkan 3 stage mengetik dan kalahkan Kana Oni untuk meraih Skor & EXP!</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        ${cardsHtml}
+                    </div>
+                </div>
+            `;
+        };
+
+        // --- MULAI GAME UNTUK DAY TERPILIH ---
+        const startGameForDay = (day) => {
+            clearLoops();
+            const items = gameState.allKana.filter(k => k.day === day);
+            if (items.length === 0) return renderDaySelector();
+
+            gameState.day = day;
+            gameState.dayData = items;
+            gameState.score = 0;
+            gameState.hearts = 5;
+            gameState.combo = 0;
+            gameState.correctCount = 0;
+            gameState.wrongCount = 0;
+
+            btnChangeDay.classList.remove('hidden');
+            document.getElementById('game-nav-title').textContent = `Day ${day} • Stage 1/3`;
+            startStage1();
+        };
+
+        const renderHearts = () => {
+            let html = '';
+            for (let i = 0; i < gameState.maxHearts; i++) {
+                html += i < gameState.hearts
+                    ? `<i class="fa-solid fa-heart text-red-500"></i>`
+                    : `<i class="fa-regular fa-heart text-slate-300"></i>`;
+            }
+            return html;
+        };
+
+        // =========================================================================
+        // STAGE 1: FALLING HIRAGANA (KETIK ROMAJI)
+        // =========================================================================
+        const startStage1 = () => {
+            clearLoops();
+            gameState.stage = 'STAGE_1';
+            ArcadeAudio.startBgm('STAGE');
+            document.getElementById('game-nav-title').textContent = `Day ${gameState.day} • Stage 1/3`; FX.banner('STAGE 1', '#3b82f6');
+
+            const targetKills = 10;
+            let clearedCount = 0;
+            let spawnPool = shuffle([...gameState.dayData, ...gameState.dayData]);
+            let activeDrops = [];
+            let lastSpawnTime = 0;
+            let lastFrameTime = performance.now();
+            let dropIdCounter = 1;
+
+            container.innerHTML = `
+                <div class="w-full animate-slideIn" id="stage1-wrapper">
+                    <!-- HUD -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 mb-3 flex justify-between items-center">
+                        <div class="flex gap-1 text-sm" id="s1-hearts">${renderHearts()}</div>
+                        <div class="text-xs font-bold text-primary bg-blue-50 px-2.5 py-1 rounded-xl" id="s1-progress">0 / ${targetKills}</div>
+                        <div class="text-sm font-bold text-slate-700"><i class="fa-solid fa-star text-yellow-400 mr-1"></i><span id="s1-score">${gameState.score}</span></div>
+                    </div>
+
+                    <div class="text-center mb-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-primary">Stage 1: Hujan Hiragana</span>
+                        <p class="text-xs text-slate-500">Ketik <b>Romaji</b> sebelum huruf jatuh ke bawah!</p>
+                    </div>
+
+                    <!-- Arena Jatuh -->
+                    <div id="s1-arena" class="relative w-full h-80 bg-gradient-to-b from-slate-900 to-slate-800 rounded-2xl shadow-lg border-2 border-slate-700 overflow-hidden mb-3">
+                        <div class="absolute inset-x-0 bottom-0 h-1.5 bg-red-500/80 shadow-[0_0_12px_#ef4444]"></div>
+                        <div id="s1-effects" class="absolute inset-0 pointer-events-none"></div>
+                    </div>
+
+                    <!-- Input Romaji -->
+                    <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-3">
+                        <input type="text" id="s1-input" placeholder="Ketik romaji (misal: a, ka, shi)..." 
+                               class="w-full text-center text-xl font-bold p-3 border-2 border-slate-200 rounded-xl focus:border-primary focus:outline-none lowercase" autocomplete="off" autocapitalize="off">
+                    </div>
+                </div>
+            `;
+
+            const arena = document.getElementById('s1-arena');
+            const effectsLayer = document.getElementById('s1-effects');
+            const input = document.getElementById('s1-input');
+            setTimeout(() => input.focus(), 100);
+
+            const spawnPopText = (xPercent, yPx, text, colorClass) => {
+                const el = document.createElement('div');
+                el.className = `absolute font-bold text-sm ${colorClass} animate-pop-float`;
+                el.style.left = `${xPercent}%`;
+                el.style.top = `${yPx}px`;
+                el.textContent = text;
+                effectsLayer.appendChild(el);
+                setTimeout(() => el.remove(), 700);
+            };
+
+            const spawnDrop = () => {
+                if (spawnPool.length === 0) {
+                    spawnPool = shuffle([...gameState.dayData]);
+                }
+                const kana = spawnPool.shift();
+                const xPercent = 14 + Math.random() * 72;
+                const speed = 42 + Math.min(clearedCount * 3, 28);
+
+                const el = document.createElement('div');
+                el.className = 'absolute -translate-x-1/2 bg-white text-slate-800 font-bold text-3xl w-14 h-14 rounded-2xl shadow-lg border-2 border-blue-400 flex items-center justify-center select-none transition-transform';
+                el.style.left = `${xPercent}%`;
+                el.style.top = `-56px`;
+                el.textContent = kana.huruf;
+                arena.appendChild(el); el.classList.add('fx-drop');
+
+                activeDrops.push({
+                    id: dropIdCounter++,
+                    kana,
+                    x: xPercent,
+                    y: -56,
+                    speed,
+                    el
+                });
+            };
+
+            const checkMatch = (val) => {
+                if (!val) return false;
+                activeDrops.sort((a, b) => b.y - a.y);
+                const hitIndex = activeDrops.findIndex(d => d.kana.carabaca === val);
+
+                if (hitIndex !== -1) {
+                    const hit = activeDrops[hitIndex];
+                    activeDrops.splice(hitIndex, 1);
+                    FX.dropExplode(hit.el, gameState.combo); hit.el.remove();
+
+                    gameState.combo++;
+                    gameState.correctCount++;
+                    ArcadeAudio.sfx.hitCombo(gameState.combo);
+
+                    const earned = 100 + (gameState.combo * 10);
+                    gameState.score += earned;
+                    clearedCount++;
+
+                    document.getElementById('s1-score').textContent = gameState.score;
+                    document.getElementById('s1-progress').textContent = `${clearedCount} / ${targetKills}`;
+                    spawnPopText(hit.x, Math.max(20, hit.y), `+${earned}`, 'text-green-400');
+
+                    input.value = '';
+
+                    if (clearedCount >= targetKills) {
+                        clearLoops();
+                        ArcadeAudio.sfx.stageClear();
+                        showStageTransition(
+                            'Stage 1 Selesai!',
+                            'Hebat! Bersiap masuk ke Stage 2 menggunakan Keyboard Bahasa Jepang.',
+                            'Lanjut Stage 2',
+                            startStage2
+                        );
+                    }
+                    return true;
+                }
+                return false;
+            };
+
+            input.addEventListener('input', () => {
+                const val = input.value.trim().toLowerCase();
+                if (!checkMatch(val) && val.length > 0) {
+                    ArcadeAudio.sfx.typeTick();
+                }
+            });
+
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    const val = input.value.trim().toLowerCase();
+                    if (!checkMatch(val) && val.length > 0) {
+                        gameState.combo = 0;
+                        gameState.wrongCount++;
+                        ArcadeAudio.sfx.damage();
+                        input.value = '';
+                        input.classList.add('border-red-400');
+                        setTimeout(() => input.classList.remove('border-red-400'), 250);
+                    }
+                }
+            });
+
+            spawnDrop();
+            lastSpawnTime = performance.now();
+
+            const gameLoop = (now) => {
+                if (gameState.stage !== 'STAGE_1') return;
+                const dt = (now - lastFrameTime) / 1000;
+                lastFrameTime = now;
+
+                if (now - lastSpawnTime > 1900 && activeDrops.length < 3 && (clearedCount + activeDrops.length) < targetKills + 2) {
+                    spawnDrop();
+                    lastSpawnTime = now;
+                }
+
+                const arenaHeight = arena.clientHeight || 320;
+                for (let i = activeDrops.length - 1; i >= 0; i--) {
+                    const drop = activeDrops[i];
+                    drop.y += drop.speed * dt;
+                    drop.el.style.top = `${drop.y}px`; FX.trail(drop.el); if (drop.y > (arena.clientHeight || 320) * 0.62) drop.el.classList.add('fx-danger');
+
+                    if (drop.y >= arenaHeight - 48) {
+                        FX.missImpact(drop.el); drop.el.remove();
+                        activeDrops.splice(i, 1);
+                        spawnPool.push(drop.kana);
+
+                        gameState.hearts--;
+                        gameState.combo = 0;
+                        gameState.wrongCount++;
+                        ArcadeAudio.sfx.damage();
+                        document.getElementById('s1-hearts').innerHTML = renderHearts();
+                        spawnPopText(drop.x, arenaHeight - 70, `Miss (${drop.kana.carabaca})`, 'text-red-400');
+
+                        const wrapper = document.getElementById('stage1-wrapper');
+                        if (wrapper) {
+                            wrapper.classList.remove('animate-shake');
+                            void wrapper.offsetWidth;
+                            wrapper.classList.add('animate-shake');
+                        }
+
+                        if (gameState.hearts <= 0) {
+                            clearLoops();
+                            return renderGameOver('Nyawa habis di Stage 1!');
+                        }
+                    }
+                }
+
+                gameState.rafId = requestAnimationFrame(gameLoop);
+            };
+
+            gameState.rafId = requestAnimationFrame(gameLoop);
+        };
+
+        // =========================================================================
+        // STAGE 2: HUJAN ROMAJI -> KETIK HIRAGANA DENGAN KEYBOARD JEPANG
+        // =========================================================================
+        const startStage2 = () => {
+            clearLoops();
+            gameState.stage = 'STAGE_2';
+            ArcadeAudio.startBgm('STAGE');
+            document.getElementById('game-nav-title').textContent = `Day ${gameState.day} • Stage 2/3`; FX.banner('STAGE 2', '#f59e0b');
+
+            let wordList = [];
+            if (STAGE2_WORDS_BY_DAY[gameState.day]) {
+                wordList = [...STAGE2_WORDS_BY_DAY[gameState.day]];
+            } else {
+                for (let i = 0; i < 8; i++) {
+                    const c1 = gameState.dayData[Math.floor(Math.random() * gameState.dayData.length)];
+                    const c2 = gameState.dayData[Math.floor(Math.random() * gameState.dayData.length)];
+                    wordList.push({
+                        romaji: (c1.carabaca + c2.carabaca).toUpperCase(),
+                        hiragana: c1.huruf + c2.huruf
+                    });
+                }
+            }
+
+            const targetKills = 8;
+            let clearedCount = 0;
+            let spawnPool = shuffle([...wordList, ...wordList]);
+            let activeDrops = [];
+            let lastSpawnTime = 0;
+            let lastFrameTime = performance.now();
+            let dropIdCounter = 1;
+            let gameStarted = false;
+
+            container.innerHTML = `
+                <div class="w-full animate-slideIn" id="stage2-wrapper">
+                    <!-- HUD -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 mb-3 flex justify-between items-center">
+                        <div class="flex gap-1 text-sm" id="s2-hearts">${renderHearts()}</div>
+                        <div class="text-xs font-bold text-primary bg-blue-50 px-2.5 py-1 rounded-xl" id="s2-progress">0 / ${targetKills}</div>
+                        <div class="text-sm font-bold text-slate-700"><i class="fa-solid fa-star text-yellow-400 mr-1"></i><span id="s2-score">${gameState.score}</span></div>
+                    </div>
+
+                    <div class="text-center mb-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-red-500"><i class="fa-solid fa-language mr-1"></i>Stage 2: Mode Keyboard Jepang</span>
+                        <p class="text-xs text-slate-500">Ketik <b>Hiragana</b> sebelum kata jatuh ke bawah! (Contoh: AO → あお)</p>
+                    </div>
+
+                    <!-- Arena Jatuh dari Atas ke Bawah -->
+                    <div id="s2-arena" class="relative w-full h-80 bg-gradient-to-b from-slate-900 to-indigo-950 rounded-2xl shadow-lg border-2 border-indigo-500/40 overflow-hidden mb-3">
+                        <div class="absolute inset-x-0 bottom-0 h-1.5 bg-red-500/80 shadow-[0_0_12px_#ef4444]"></div>
+                        <div id="s2-effects" class="absolute inset-0 pointer-events-none"></div>
+
+                        <!-- Modal Wajib Ganti Keyboard Jepang -->
+                        <div id="s2-keyboard-modal" class="absolute inset-0 bg-white/95 flex flex-col items-center justify-center z-20 p-6 text-center">
+                            <div class="w-14 h-14 rounded-2xl bg-blue-50 text-primary flex items-center justify-center text-2xl mb-3">
+                                <i class="fa-solid fa-keyboard"></i>
+                            </div>
+                            <h3 class="text-lg font-bold text-slate-800 mb-2">Wajib Ganti Keyboard!</h3>
+                            <p class="text-sm text-slate-600 mb-5">Ubah keyboard perangkat Anda ke <b>Bahasa Jepang (Hiragana)</b>. Contoh: saat muncul <b>"AO"</b>, ketik <b>"あお"</b> sebelum jatuh!</p>
+                            <button type="button" id="btn-s2-ready" class="bg-primary text-white px-6 py-3 rounded-2xl font-bold w-full shadow-md active:scale-95">
+                                Saya Mengerti & Mulai
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Input Hiragana -->
+                    <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-3">
+                        <input type="text" id="s2-input" placeholder="Ketik Hiragana (misal: あお)..." 
+                               class="w-full text-center text-xl font-bold p-3 border-2 border-slate-200 rounded-xl focus:border-primary focus:outline-none" autocomplete="off">
+                    </div>
+                </div>
+            `;
+
+            const arena = document.getElementById('s2-arena');
+            const effectsLayer = document.getElementById('s2-effects');
+            const input = document.getElementById('s2-input');
+            const modal = document.getElementById('s2-keyboard-modal');
+
+            const spawnPopText = (xPercent, yPx, text, colorClass) => {
+                const el = document.createElement('div');
+                el.className = `absolute -translate-x-1/2 font-bold text-sm whitespace-nowrap ${colorClass} animate-pop-float`;
+                el.style.left = `${xPercent}%`;
+                el.style.top = `${yPx}px`;
+                el.textContent = text;
+                effectsLayer.appendChild(el);
+                setTimeout(() => el.remove(), 700);
+            };
+
+            const spawnDrop = () => {
+                if (spawnPool.length === 0) {
+                    spawnPool = shuffle([...wordList]);
+                }
+                const word = spawnPool.shift();
+                const xPercent = 20 + Math.random() * 60;
+                const speed = 26 + Math.min(clearedCount * 2, 16);
+
+                const el = document.createElement('div');
+                el.className = 'absolute -translate-x-1/2 bg-white text-slate-800 font-extrabold text-xl px-4 py-2.5 rounded-2xl shadow-lg border-2 border-amber-400 flex items-center justify-center tracking-wider select-none';
+                el.style.left = `${xPercent}%`;
+                el.style.top = `-52px`;
+                el.textContent = word.romaji;
+                arena.appendChild(el); el.classList.add('fx-drop');
+
+                activeDrops.push({
+                    id: dropIdCounter++,
+                    word,
+                    x: xPercent,
+                    y: -52,
+                    speed,
+                    el
+                });
+            };
+
+            const checkMatch = (val) => {
+                if (!val || !gameStarted) return false;
+                activeDrops.sort((a, b) => b.y - a.y);
+                const hitIndex = activeDrops.findIndex(d => d.word.hiragana === val);
+
+                if (hitIndex !== -1) {
+                    const hit = activeDrops[hitIndex];
+                    activeDrops.splice(hitIndex, 1);
+                    FX.dropExplode(hit.el, gameState.combo); hit.el.remove();
+
+                    gameState.combo++;
+                    gameState.correctCount++;
+                    ArcadeAudio.sfx.hitCombo(gameState.combo);
+
+                    const earned = 150 + (gameState.combo * 15);
+                    gameState.score += earned;
+                    clearedCount++;
+
+                    document.getElementById('s2-score').textContent = gameState.score;
+                    document.getElementById('s2-progress').textContent = `${clearedCount} / ${targetKills}`;
+                    spawnPopText(hit.x, Math.max(20, hit.y), `${hit.word.hiragana} +${earned}`, 'text-green-400');
+
+                    setTimeout(() => { input.value = ''; }, 0);
+
+                    if (clearedCount >= targetKills) {
+                        clearLoops();
+                        ArcadeAudio.sfx.stageClear();
+                        showStageTransition(
+                            'Stage 2 Selesai!',
+                            'Waspada! Kana Oni Boss muncul dengan serangan 3 huruf acak! Ubah kembali keyboard ke Romaji untuk bertarung!',
+                            'Hadapi Boss!',
+                            startStage3
+                        );
+                    }
+                    return true;
+                }
+                return false;
+            };
+
+            input.addEventListener('compositionend', () => {
+                const val = input.value.trim();
+                if (!checkMatch(val) && val.length > 0) {
+                    ArcadeAudio.sfx.typeTick();
+                }
+            });
+
+            input.addEventListener('input', (e) => {
+                const val = input.value.trim();
+                if (!e.isComposing) {
+                    if (!checkMatch(val) && val.length > 0) {
+                        ArcadeAudio.sfx.typeTick();
+                    }
+                } else if (val.length > 0) {
+                    ArcadeAudio.sfx.typeTick();
+                }
+            });
+
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.isComposing) {
+                    e.preventDefault();
+                    const val = input.value.trim();
+                    if (!checkMatch(val) && val.length > 0) {
+                        gameState.combo = 0;
+                        gameState.wrongCount++;
+                        ArcadeAudio.sfx.damage();
+                        input.value = '';
+                        input.classList.add('border-red-400');
+                        setTimeout(() => input.classList.remove('border-red-400'), 250);
+                    }
+                }
+            });
+
+            const gameLoop = (now) => {
+                if (gameState.stage !== 'STAGE_2' || !gameStarted) return;
+                const dt = (now - lastFrameTime) / 1000;
+                lastFrameTime = now;
+
+                if (now - lastSpawnTime > 2600 && activeDrops.length < 2 && (clearedCount + activeDrops.length) < targetKills + 2) {
+                    spawnDrop();
+                    lastSpawnTime = now;
+                }
+
+                const arenaHeight = arena.clientHeight || 320;
+                for (let i = activeDrops.length - 1; i >= 0; i--) {
+                    const drop = activeDrops[i];
+                    drop.y += drop.speed * dt;
+                    drop.el.style.top = `${drop.y}px`; FX.trail(drop.el); if (drop.y > (arena.clientHeight || 320) * 0.62) drop.el.classList.add('fx-danger');
+
+                    if (drop.y >= arenaHeight - 48) {
+                        FX.missImpact(drop.el); drop.el.remove();
+                        activeDrops.splice(i, 1);
+                        spawnPool.push(drop.word);
+
+                        gameState.hearts--;
+                        gameState.combo = 0;
+                        gameState.wrongCount++;
+                        ArcadeAudio.sfx.damage();
+                        document.getElementById('s2-hearts').innerHTML = renderHearts();
+                        spawnPopText(drop.x, arenaHeight - 70, `Miss (${drop.word.hiragana})`, 'text-red-400');
+
+                        const wrapper = document.getElementById('stage2-wrapper');
+                        if (wrapper) {
+                            wrapper.classList.remove('animate-shake');
+                            void wrapper.offsetWidth;
+                            wrapper.classList.add('animate-shake');
+                        }
+
+                        if (gameState.hearts <= 0) {
+                            clearLoops();
+                            return renderGameOver('Nyawa habis di Stage 2!');
+                        }
+                    }
+                }
+
+                gameState.rafId = requestAnimationFrame(gameLoop);
+            };
+
+            document.getElementById('btn-s2-ready').onclick = () => {
+                ArcadeAudio.sfx.uiClick();
+                modal.remove();
+                gameStarted = true;
+                input.focus();
+                spawnDrop();
+                lastSpawnTime = performance.now();
+                lastFrameTime = performance.now();
+                gameState.rafId = requestAnimationFrame(gameLoop);
+            };
+        };
+
+        // =========================================================================
+        // STAGE 3: BOSS BATTLE (PIXEL MONSTER BASE64 + SERANGAN 3 HURUF RANDOM)
+        // =========================================================================
+        const startStage3 = () => {
+            clearLoops();
+            gameState.stage = 'STAGE_3';
+            ArcadeAudio.startBgm('BOSS');
+            document.getElementById('game-nav-title').textContent = `Day ${gameState.day} • BOSS BATTLE`; FX.banner('⚠ BOSS BATTLE ⚠', '#ef4444'); setTimeout(() => FX.bossAttack(document.getElementById('boss-sprite') || document.body), 200);
+
+            const maxBossHp = 100;
+            let bossHp = maxBossHp;
+            const damagePerHit = 12;
+            let currentAttackCombo = null; // { huruf: 'あいこ', carabaca: 'aiko' }
+            let attackTimeLeft = 100;
+            let isTransitioningTurn = false;
+            let warningTickCounter = 0;
+
+            container.innerHTML = `
+                <div class="w-full animate-slideIn" id="stage3-wrapper">
+                    <!-- HUD Player -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 mb-3 flex justify-between items-center">
+                        <div class="flex gap-1 text-sm" id="s3-hearts">${renderHearts()}</div>
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-red-600 bg-red-50 px-2.5 py-1 rounded-xl">
+                            <i class="fa-solid fa-skull mr-1"></i>Stage 3: Boss
+                        </span>
+                        <div class="text-sm font-bold text-slate-700"><i class="fa-solid fa-star text-yellow-400 mr-1"></i><span id="s3-score">${gameState.score}</span></div>
+                    </div>
+
+                    <!-- Boss Arena Card -->
+                    <div class="bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-900 rounded-2xl shadow-xl border-2 border-indigo-500/40 p-5 text-white relative overflow-hidden mb-3">
+                        <!-- Boss HP Bar -->
+                        <div class="mb-3">
+                            <div class="flex justify-between text-xs font-bold mb-1">
+                                <span class="text-amber-300"><i class="fa-solid fa-dragon mr-1"></i>KANA ONI (DAY ${gameState.day})</span>
+                                <span id="boss-hp-text">${bossHp} / ${maxBossHp} HP</span>
+                            </div>
+                            <div class="w-full bg-slate-800 rounded-full h-3 overflow-hidden border border-slate-700">
+                                <div id="boss-hp-bar" class="bg-gradient-to-r from-red-600 to-amber-500 h-full transition-all duration-300" style="width: 100%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Sprite Monster Base64 & Serangan 3 Kana Random -->
+                        <div class="flex flex-col items-center justify-center py-2 relative">
+                            <div id="boss-dmg-popup" class="h-6 text-sm font-extrabold text-amber-300"></div>
+                            <img id="boss-sprite" src="${MONSTER_IDLE_BASE64}" alt="Kana Oni Boss" 
+                                 class="w-28 h-28 pixel-art animate-boss-float select-none my-1">
+                            
+                            <div class="mt-2 bg-white/10 backdrop-blur-sm border border-white/20 rounded-2xl px-6 py-3 flex flex-col items-center">
+                                <span class="text-[10px] uppercase tracking-widest text-indigo-200 mb-1">Serangan Boss! Ketik Romaji 3 Huruf:</span>
+                                <div id="boss-kana-target" class="text-5xl font-extrabold text-white tracking-widest drop-shadow-[0_2px_10px_rgba(99,102,241,0.8)]">あいこ</div>
+                            </div>
+                        </div>
+
+                        <!-- Timer Serangan Boss -->
+                        <div class="mt-3">
+                            <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                                <div id="boss-attack-timer" class="bg-blue-400 h-full transition-all duration-100" style="width: 100%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Input Romaji Serangan Balik -->
+                    <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-3">
+                        <input type="text" id="s3-input" placeholder="Ketik romaji (contoh: aiko)..." 
+                               class="w-full text-center text-xl font-bold p-3 border-2 border-slate-200 rounded-xl focus:border-primary focus:outline-none lowercase" autocomplete="off" autocapitalize="off">
+                    </div>
+                </div>
+            `;
+
+            const input = document.getElementById('s3-input');
+            const bossSprite = document.getElementById('boss-sprite');
+            const bossTargetEl = document.getElementById('boss-kana-target');
+            const bossHpBar = document.getElementById('boss-hp-bar');
+            const bossHpText = document.getElementById('boss-hp-text');
+            const bossDmgPopup = document.getElementById('boss-dmg-popup');
+            const timerBar = document.getElementById('boss-attack-timer');
+
+            // Generate 3 huruf Hiragana acak dari data day yang sedang dimainkan
+            const generateRandomThreeKana = () => {
+                const pool = gameState.dayData;
+                let comboObj = null;
+                let attempts = 0;
+
+                do {
+                    const c1 = pool[Math.floor(Math.random() * pool.length)];
+                    const c2 = pool[Math.floor(Math.random() * pool.length)];
+                    const c3 = pool[Math.floor(Math.random() * pool.length)];
+                    comboObj = {
+                        huruf: c1.huruf + c2.huruf + c3.huruf,
+                        carabaca: c1.carabaca + c2.carabaca + c3.carabaca
+                    };
+                    attempts++;
+                } while (currentAttackCombo && comboObj.huruf === currentAttackCombo.huruf && attempts < 10);
+
+                return comboObj;
+            };
+
+            const nextBossAttack = () => {
+                if (bossHp <= 0 || gameState.hearts <= 0) return;
+                isTransitioningTurn = false;
+                attackTimeLeft = 100;
+                warningTickCounter = 0;
+                timerBar.style.width = '100%';
+                timerBar.className = 'bg-blue-400 h-full transition-all duration-100';
+
+                currentAttackCombo = generateRandomThreeKana();
+                bossTargetEl.textContent = currentAttackCombo.huruf;
+                input.value = '';
+                input.disabled = false;
+                input.focus();
+            };
+
+            const handlePlayerHitBoss = () => {
+                if (isTransitioningTurn) return;
+                isTransitioningTurn = true;
+                input.disabled = true;
+
+                gameState.combo++;
+                gameState.correctCount++;
+                const speedBonus = attackTimeLeft > 55 ? 6 : 0;
+                ArcadeAudio.sfx.bossSlash(speedBonus > 0);
+
+                const totalDmg = damagePerHit + speedBonus;
+                const earnedScore = 200 + (gameState.combo * 25) + (speedBonus * 10);
+
+                bossHp = Math.max(0, bossHp - totalDmg);
+                gameState.score += earnedScore;
+
+                document.getElementById('s3-score').textContent = gameState.score;
+                bossHpBar.style.width = `${(bossHp / maxBossHp) * 100}%`;
+                bossHpText.textContent = `${bossHp} / ${maxBossHp} HP`;
+                bossDmgPopup.textContent = speedBonus > 0 ? `CRITICAL! -${totalDmg} HP (+${earnedScore})` : `HIT! -${totalDmg} HP (+${earnedScore})`;
+
+                bossSprite.src = MONSTER_HURT_BASE64;
+                bossSprite.classList.remove('animate-boss-hit');
+                void bossSprite.offsetWidth;
+                bossSprite.classList.add('animate-boss-hit');
+                FX.bossHit(bossSprite, speedBonus > 0, totalDmg);
+
+                setTimeout(() => {
+                    bossSprite.src = MONSTER_IDLE_BASE64;
+                    bossDmgPopup.textContent = '';
+                    if (bossHp <= 0) {
+                        clearLoops();
+                        FX.bossDeath(bossSprite, () => finishGameVictory());
+                    } else {
+                        nextBossAttack();
+                    }
+                }, 420);
+            };
+
+            const handleBossHitPlayer = (reasonText) => {
+                if (isTransitioningTurn) return;
+                isTransitioningTurn = true;
+                input.disabled = true;
+
+                gameState.hearts--;
+                gameState.combo = 0;
+                gameState.wrongCount++;
+                ArcadeAudio.sfx.damage();
+                document.getElementById('s3-hearts').innerHTML = renderHearts();
+                bossDmgPopup.textContent = `${reasonText} (${currentAttackCombo.huruf} = ${currentAttackCombo.carabaca})`;
+
+                bossSprite.classList.remove('animate-boss-attack');
+                void bossSprite.offsetWidth;
+                bossSprite.classList.add('animate-boss-attack');
+                FX.bossAttack(bossSprite);
+
+                const wrapper = document.getElementById('stage3-wrapper');
+                if (wrapper) {
+                    wrapper.classList.remove('animate-shake');
+                    void wrapper.offsetWidth;
+                    wrapper.classList.add('animate-shake');
+                }
+
+                setTimeout(() => {
+                    bossDmgPopup.textContent = '';
+                    if (gameState.hearts <= 0) {
+                        clearLoops();
+                        renderGameOver('Kana Oni terlalu kuat! Nyawamu habis.');
+                    } else {
+                        nextBossAttack();
+                    }
+                }, 1100);
+            };
+
+            input.addEventListener('input', () => {
+                if (isTransitioningTurn || !currentAttackCombo) return;
+                const val = input.value.trim().toLowerCase();
+                if (val === currentAttackCombo.carabaca) {
+                    handlePlayerHitBoss();
+                } else if (val.length > 0) {
+                    ArcadeAudio.sfx.typeTick();
+                }
+            });
+
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !isTransitioningTurn && currentAttackCombo) {
+                    const val = input.value.trim().toLowerCase();
+                    if (!val) return;
+                    if (val === currentAttackCombo.carabaca) {
+                        handlePlayerHitBoss();
+                    } else {
+                        handleBossHitPlayer('Serangan Meleset!');
+                    }
+                }
+            });
+
+            nextBossAttack();
+
+            // Timer ~9 detik per serangan 3 huruf acak
+            gameState.timerId = setInterval(() => {
+                if (gameState.stage !== 'STAGE_3' || isTransitioningTurn) return;
+                attackTimeLeft -= 1.1;
+                if (attackTimeLeft <= 35) {
+                    timerBar.className = 'bg-red-500 h-full transition-all duration-100';
+                    warningTickCounter++;
+                    if (warningTickCounter % 5 === 0) {
+                        ArcadeAudio.sfx.timerWarning();
+                    }
+                }
+                timerBar.style.width = `${Math.max(0, attackTimeLeft)}%`;
+
+                if (attackTimeLeft <= 0) {
+                    handleBossHitPlayer('Terlambat Menghindar!');
+                }
+            }, 100);
+        };
+
+        // --- TRANSISI ANTAR STAGE ---
+        const showStageTransition = (title, subtitle, btnLabel, nextCallback) => {
+            container.innerHTML = `
+                <div class="bg-white p-8 rounded-2xl shadow-lg border border-slate-200 w-full text-center animate-slideIn">
+                    <div class="w-16 h-16 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-3xl mx-auto mb-4">
+                        <i class="fa-solid fa-check"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold text-slate-800 mb-2">${title}</h2>
+                    <p class="text-sm text-slate-500 mb-6">${subtitle}</p>
+                    <button id="btn-stage-continue" class="w-full bg-primary text-white py-4 rounded-2xl font-bold text-lg shadow-md active:scale-95 transition-transform">
+                        ${btnLabel}
+                    </button>
+                </div>
+            `;
+            FX.stageClear();
+            document.getElementById('btn-stage-continue').onclick = () => {
+                ArcadeAudio.sfx.uiClick();
+                nextCallback();
+            };
+        };
+
+        // --- VICTORY: SIMPAN SKOR & EXP KE LOCALSTORAGE ---
+        const finishGameVictory = () => {
+            gameState.stage = 'VICTORY';
+            ArcadeAudio.sfx.victory();
+            setTimeout(() => FX.victory(), 80);
+            btnChangeDay.classList.add('hidden');
+
+            const hpBonus = gameState.hearts * 100;
+            const finalScore = gameState.score + hpBonus;
+            const earnedExp = Math.max(25, Math.round(finalScore / 25));
+
+            const user = ensureUser();
+            user.exp += earnedExp;
+            user.level = Math.floor(Math.sqrt(user.exp / 100)) + 1;
+            user.stats.reviews += (gameState.correctCount + gameState.wrongCount);
+            user.stats.correct += gameState.correctCount;
+            user.stats.wrong += gameState.wrongCount;
+
+            if (!user.gameHighScores) user.gameHighScores = {};
+            const prevBest = user.gameHighScores[gameState.day] || 0;
+            const isNewRecord = finalScore > prevBest;
+            if (isNewRecord) {
+                user.gameHighScores[gameState.day] = finalScore;
+            }
+
+            if (!user.gameHistory) user.gameHistory = [];
+            user.gameHistory.unshift({
+                day: gameState.day,
+                score: finalScore,
+                exp: earnedExp,
+                date: new Date().toISOString()
+            });
+            user.gameHistory = user.gameHistory.slice(0, 20);
+
+            setStorage('user', user);
+
+            container.innerHTML = `
+                <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-lg border border-slate-200 w-full animate-slideIn text-center">
+                    <div class="relative inline-block mb-3">
+                        <i class="fa-solid fa-trophy text-5xl text-yellow-400"></i>
+                        ${isNewRecord ? `<span class="absolute -top-2 -right-8 bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">NEW BEST!</span>` : ''}
+                    </div>
+                    <h2 class="text-2xl font-bold text-slate-800">Boss Dikalahkan!</h2>
+                    <p class="text-sm text-slate-500 mb-6">Hiragana Day ${gameState.day} Cleared</p>
+
+                    <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-3 mb-6 text-left">
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-slate-500">Skor Pertarungan</span>
+                            <span class="font-bold text-slate-800">${gameState.score} PTS</span>
+                        </div>
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-slate-500">Bonus Sisa Nyawa (${gameState.hearts} <i class="fa-solid fa-heart text-red-500 text-xs"></i>)</span>
+                            <span class="font-bold text-green-600">+${hpBonus} PTS</span>
+                        </div>
+                        <div class="border-t border-slate-200 pt-2 flex justify-between items-center">
+                            <span class="font-bold text-slate-700">Total Skor Akhir</span>
+                            <span class="font-extrabold text-xl text-primary">${finalScore} PTS</span>
+                        </div>
+                        <div class="flex justify-between items-center pt-1">
+                            <span class="font-bold text-slate-700">EXP Diperoleh</span>
+                            <span class="font-extrabold text-lg text-amber-500">+${earnedExp} XP (Lv.${user.level})</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <button onclick="ArcadeAudio.sfx.uiClick(); renderDaySelector()" class="w-full bg-primary text-white py-3.5 rounded-2xl font-bold text-base shadow-md active:scale-95 transition-transform">
+                            Main Day Lainnya
+                        </button>
+                        <button onclick="window.location.href='/'" class="w-full bg-slate-100 text-slate-700 py-3.5 rounded-2xl font-bold text-base active:scale-95 transition-transform">
+                            Kembali ke Home
+                        </button>
+                    </div>
+                </div>
+            `;
+        };
+
+        // --- GAME OVER ---
+        const renderGameOver = (reason) => {
+            gameState.stage = 'GAME_OVER';
+            ArcadeAudio.sfx.gameOver();
+            FX.gameOver();
+            container.innerHTML = `
+                <div class="bg-white p-8 rounded-2xl shadow-lg border border-slate-200 w-full text-center animate-slideIn">
+                    <img src="${MONSTER_IDLE_BASE64}" alt="Kana Oni" class="w-20 h-20 mx-auto mb-3 pixel-art">
+                    <h2 class="text-2xl font-bold text-red-600 mb-1">Game Over</h2>
+                    <p class="text-sm text-slate-500 mb-6">${reason}</p>
+                    <div class="space-y-3">
+                        <button onclick="ArcadeAudio.sfx.uiClick(); startGameForDay(${gameState.day})" class="w-full bg-primary text-white py-3.5 rounded-2xl font-bold shadow-md active:scale-95 transition-transform">
+                            Coba Lagi (Day ${gameState.day})
+                        </button>
+                        <button onclick="ArcadeAudio.sfx.uiClick(); renderDaySelector()" class="w-full bg-slate-100 text-slate-700 py-3.5 rounded-2xl font-bold active:scale-95 transition-transform">
+                            Pilih Day Lain
+                        </button>
+                    </div>
+                </div>
+            `;
+        };
+
+        document.addEventListener('DOMContentLoaded', initGame);
+    </script>
+</body>
+</html>
